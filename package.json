@@ -1,0 +1,40 @@
+{
+  "name": "@dokyanh/brain-hub",
+  "version": "2.0.0",
+  "description": "OEB (Obsidian Experience Brain) v2 — CLI, skill 3 tầng gợi nhớ lỗi, Loop Detection xuyên phiên, Self-Correction, templates và hooks cho AI Agent.",
+  "type": "module",
+  "author": "dokyanh",
+  "license": "MIT",
+  "bin": {
+    "brain-hub": "bin/brain-hub.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "skill",
+    "hooks",
+    "templates",
+    "docs",
+    "assets",
+    "README.md"
+  ],
+  "keywords": [
+    "obsidian",
+    "second-brain",
+    "ai-agent",
+    "mcp",
+    "oeb",
+    "antigravity",
+    "claude-code"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dokyanh220/brain-hub.git"
+  },
+  "dependencies": {
+    "commander": "^12.1.0"
+  }
+}

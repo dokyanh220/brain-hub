@@ -28,7 +28,7 @@ Ví dụ:
 2. **Trả lời 3 câu hỏi bắt buộc** (sẽ ghi thẳng vào note wiki tạo ra):
    - **Liên kết với tri thức nào đã có?** → liệt kê `[[link]]` tới file thật trong `wiki/` hoặc `projects/`; nếu chưa có, ghi rõ `Chưa có liên kết trực tiếp` và kiểm tra lại xem có đáng chưng cất không.
    - **Giải quyết vấn đề gì?** → đúng **1 câu** súc tích, không lan man.
-   - **Mâu thuẫn với note nào?** → nếu có, ghi `[[link]]` và mô tả ngắn, đồng thời **thêm mục `open` vào `wiki/_conflicts.md` và HỎI người dùng**; nếu không, ghi `Không phát hiện mâu thuẫn`.
+   - **Mâu thuẫn với note nào?** → nếu có, ghi `[[link]]` và mô tả ngắn, đồng thời **append ngay mục `open` vào `.agent/pending/conflicts.jsonl` và HỎI người dùng** (khi user chốt mới ghi/cập nhật vào `wiki/_conflicts.md`); nếu không, ghi `Không phát hiện mâu thuẫn`.
 3. **Đánh giá chọn lọc:**
    - **Chưa đủ giá trị** (không có liên kết, không rõ vấn đề giải quyết, hoặc chỉ là tin rác/lời nhắc thoáng qua) → **để nguyên** file ở vị trí cũ, cập nhật/đảm bảo dòng trong `raw/_manifest.md` có `status: pending` (hoặc đề xuất người dùng xóa nếu quá 7 ngày).
    - **Đủ giá trị** → sang bước 4.
@@ -54,6 +54,6 @@ Ví dụ:
   - `source: [[raw/_archived/2026-12-05-sqlite-wal]]`
   - **Liên kết:** `[[wiki/decisions/sqlite-for-small-services]]`, `[[wiki/lessons/sqlite-busy-timeout]]`
   - **Giải quyết vấn đề gì:** Cho phép đọc đồng thời khi có thao tác ghi trên SQLite mà không khóa toàn bộ cơ sở dữ liệu.
-  - **Mâu thuẫn:** Có khả năng hỏng dữ liệu nếu đặt file SQLite trên ổ mạng chia sẻ — đã ghi `C-001` tại `[[wiki/_conflicts]]`.
+  - **Mâu thuẫn:** Có khả năng hỏng dữ liệu nếu đặt file SQLite trên ổ mạng chia sẻ — đã append `C-20261221-01` vào `.agent/pending/conflicts.jsonl` và theo dõi tại `[[wiki/_conflicts]]`.
 - `raw/_manifest.md` cập nhật thành `status: archived — wiki: [[wiki/tech/sqlite-wal]]`.
 - `INDEX.md` thêm 1 dòng mục `## Wiki`.

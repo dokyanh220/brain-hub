@@ -30,6 +30,7 @@ tags: [{{tag1}}, {{tag2}}]
 
 - **Hoàn thành:** {{tom_tat_1_2_cau}}
 - **ADR tạo mới:** {{ADR-XXX_hoac_khong}}
-- **Bài học ghi vào wiki:** [[wiki/lessons/{{slug}}]]
+- **Ứng viên đã append vào `.agent/pending/`:** {{L-YYYYMMDD-01_hoac_khong}}
+- **Bài học đã duyệt trong wiki:** [[wiki/lessons/{{slug}}]]
 - **Bước tiếp theo:**
   1. {{viec_ke_tiep}}

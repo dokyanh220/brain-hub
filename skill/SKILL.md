@@ -1,105 +1,118 @@
 ---
-name: obsidian-second-brain
-description: Vận hành "Second Brain" cá nhân trên vault Obsidian qua MCP filesystem để tích lũy kinh nghiệm, tra cứu tri thức trước khi code, ghi nhận ADR/bài học và giữ an toàn dữ liệu với kiểm tra hash trước khi ghi. Dùng khi người dùng làm việc với kho tri thức, dự án phần mềm hoặc chưng cất ghi chú.
+name: oeb
+description: OEB (Obsidian Experience Brain) v2 — Second Brain trên Obsidian qua MCP filesystem với 3 tầng gợi nhớ lỗi (Symptom/Fix/Context), Hard Bug Protocol, Recall Engine, Loop Detection xuyên phiên, Self-Correction, Pending Queue và kiểm tra hash precondition. Dùng khi làm việc với kho tri thức, debug lỗi khó, thiết kế hoặc code dự án phần mềm.
 ---
 
-# Second Brain trên Obsidian — Quy tắc vận hành
+# OEB — Obsidian Experience Brain (v2.0)
 
 > Tác giả: **dokyanh**
 
-Bản gốc skill này nằm tại `.agent/rules.md` trong vault. Chỉ chứa quy tắc cốt lõi để tiết kiệm token; chỉ mở `.agent/references/*.md` khi bước hiện tại cần (progressive disclosure).
+Bản gốc skill nằm tại `.agent/rules.md` trong vault. **Agent tự động ghi chép, KHÔNG tự động phán xét.** Mọi chi tiết schema, checklist và mẫu báo cáo nằm trong `.agent/references/*.md` — chỉ mở khi bước hiện tại cần (progressive disclosure).
 
-## 0. Khởi động, `VAULT_PATH` và phân loại task
+## 0. Khởi động, `VAULT_PATH` và phạm vi
 
-- **Khi nào dùng:** mọi phiên có tra cứu tri thức, viết/sửa code có gắn dự án, chưng cất `raw/` → `wiki/`, hoặc bảo trì vault.
-- **Xác định `VAULT_PATH`:** đọc từ biến môi trường `VAULT_PATH`, file `AGENTS.md`/`CLAUDE.md` của repo code, hoặc do người dùng cung cấp trong prompt. Nếu không có → hỏi người dùng; **không** tự đoán đường dẫn.
-- **Kiểm tra vault tồn tại:** dùng MCP filesystem kiểm tra có `INDEX.md` và thư mục `.agent/`. Nếu thiếu → **dừng ngay**, hướng dẫn người dùng tự tạo vault theo `docs/USER-GUIDE.md` và không tự tạo.
-- **Phân loại task trước khi làm:**
-  - `code`: viết hoặc sửa code production → **bắt buộc** brainstorm (bước 6) và TDD (bước 7).
-  - `không-code`: chưng cất `raw/`, bảo trì, tra cứu hỏi đáp → bỏ qua bước 6–7, vẫn ghi `.agent/log.md` và cập nhật `state.json`.
-  - `spike`: thử nghiệm nhanh chỉ khi người dùng **cho phép rõ ràng**; code spike phải xóa sau khi kết thúc rồi mới làm lại bằng TDD.
+- **Xác định `VAULT_PATH`:** đọc từ `VAULT_PATH`, `~/.oeb/config.json`, `AGENTS.md`/`CLAUDE.md`, hoặc người dùng cung cấp. Nếu thiếu → **hỏi user**, không đoán.
+- **Tạo/kiểm tra vault:** người dùng tự tạo vault bằng Obsidian (để sinh `.obsidian/`). Agent có thể tạo cấu trúc thư mục con bên trong *sau khi* đã có `.obsidian/` và user yêu cầu; **tuyệt đối không** tự tạo hay sửa `.obsidian/`.
+- **Cài đặt:** mặc định global (`~/.gemini/config/skills/oeb/`), hỗ trợ project-level (`<repo>/.agents/skills/oeb/`).
+- **3 tầng gợi nhớ lỗi:** **Tầng 1 — Nhớ lỗi** (`_bug-index.md`) → **Tầng 2 — Nhớ cách sửa** (`wiki/bugs/<slug>.md`) → **Tầng 3 — Nhớ ngữ cảnh** (`_bug-context-map.md`: `fix_works_when`, `fix_fails_when`, `similar_but_different`). Thiếu Tầng 3 → áp fix sai ngữ cảnh, nguy hiểm hơn không nhớ.
 
-## 1. Quy trình 10 bước mỗi phiên (ngân sách ~800–1500 token, không tính code)
+## 1. 12 Anti-Hallucination Rules (bất khả xâm phạm)
 
-| Bước | Việc cần làm | Ngân sách | Vì sao |
+1. Không bịa API, tên file, đường dẫn, link `[[...]]`.
+2. Không đoán màu/typography/UX — tra catalog `ui-ux-pro-max`.
+3. Không code trước khi có test thất bại — TDD sắt đá (Superpowers).
+4. Không thêm abstraction/helper "để sau dùng" — YAGNI (Ponytail).
+5. Không áp fix cũ khi chưa kiểm tra Tầng 3 (Context).
+6. Không tuyên bố xong khi chưa chạy Application Checklist 17 mục.
+7. Không tự suy diễn khi thiếu thông tin — phải HỎI USER.
+8. Không đọc file ngoài `INDEX.md` (trừ user yêu cầu rõ hoặc file điều phối ở §4).
+9. Không ghi đè file khi hash precondition không khớp.
+10. Không tự ghi vào `wiki/` từ `pending/` khi chưa có user duyệt.
+11. Không tiếp tục thử fix khi đã chạm ngưỡng Loop Detection.
+12. Không thử lại giả thuyết đã có trong `eliminated`.
+
+**Dừng nhanh:** không chắc → **DỪNG → HỎI USER** · không tìm thấy → nói **`"Không có trong vault."`** · ≥ 2 bug khớp → **kiểm tra Tầng 3** · `attempts_this_phase >= 3` → **DỪNG, báo cáo & chờ user / Phase Reset**.
+
+## 2. Quy trình phiên 18 bước (đọc đầu phiên ~800–1500 token)
+
+| Bước | Việc cần làm | Budget | Vì sao |
 | :--- | :--- | :--- | :--- |
-| 0 | Khi có `state.json`, kiểm tra `sessions_count - last_cleanup_session >= maintenance_every` (mặc định `5`). Nếu đạt (hoặc user gọi thủ công) → chạy bảo trì theo `.agent/references/maintenance.md`. | ~50 | Phát hiện sớm note mồ côi, raw tồn đọng, xung đột và lệch INDEX trước khi bồi thêm tri thức. |
-| 1 | Đọc `INDEX.md` (tối đa 300 dòng). Không mở `wiki/` hay `projects/` trước bước này. | ≤400 | `INDEX.md` là nguồn chân lý duy nhất giúp định vị nhanh mà không quét cả vault. |
-| 2 | Đọc `.agent/state.json` để biết phiên trước, `current_project` và khởi tạo `read_set` mới cho phiên. | ≤150 | Tiếp nối đúng ngữ cảnh mà không phải đọc lại lịch sử hội thoại cũ. |
-| 3 | Nếu task liên quan dự án cũ → tìm (grep) trong `projects/` và `wiki/` theo tag trong từ điển hoặc từ khóa. Chỉ đọc kết quả khớp, chưa mở file. | ≤200 | Thu hẹp phạm vi ứng viên trước khi tốn token mở nội dung đầy đủ. |
-| 4 | Chỉ mở file cụ thể khi `INDEX.md` (hoặc sub-index, hoặc `raw/_manifest.md`) trỏ tới. Tối đa 2–3 file mỗi lượt. | ≤300/file | Giữ ngữ cảnh sắc gọn, ngăn hiện tượng "đọc cả vault cho chắc". |
-| 5 | Với task `code`: đọc `wiki/decisions/` và `wiki/patterns/` liên quan trước khi đề xuất giải pháp. | ≤300 | Kế thừa quyết định và mẫu đã kiểm chứng, tránh lặp lại sai lầm cũ. |
-| 6 | Với task `code`: ghi brainstorm block vào `projects/<current>/journal.md` (xem `.agent/references/dev-loop.md`) và hỏi người dùng nếu còn điểm chưa rõ. | ~150 (ghi) | Cắt sai lệch thiết kế trước khi tốn công viết code và test. |
-| 7 | Với task `code`: thực hiện code + test theo vòng TDD đỏ → xanh → refactor, giữ YAGNI. | ngoài budget | Đảm bảo không có code production nào chạy mà thiếu bài kiểm tra thất bại trước đó. |
-| 8 | Ghi kết quả phiên vào `journal.md`, tạo bài học mới tại `wiki/lessons/`, ghi ADR mới tại `projects/<current>/decisions.md` (và promote sang `wiki/decisions/` nếu tái sử dụng được). | ~200 (ghi) | Biến trải nghiệm phiên hiện tại thành tri thức tái sử dụng cho phiên sau. |
-| 9 | Cập nhật `INDEX.md` (nếu thêm/sửa mục), `MAP.md` (nếu có liên kết mới), `.agent/log.md`, và `.agent/state.json`: tăng `sessions_count` thêm `1`, xóa `read_set` về `[]`. | ~150 (ghi) | Đồng bộ bản đồ và kết thúc phiên gọn nhẹ (1 phiên = 1 lần chạy bước 9). |
-| 10 | Bảo trì định kỳ theo chu kỳ `maintenance_every` (được kiểm tra ở bước 0 mỗi đầu phiên, và có thể chạy cuối phiên khi người dùng yêu cầu). | theo tác vụ | Giữ vault sạch, đáng tin và không phình token theo thời gian. |
+| 1 | Đọc `INDEX.md` (≤300 dòng). | ≤400 | Nguồn chân lý duy nhất, tránh quét cả vault. |
+| 2 | Đọc `.agent/state.json` (+ `.agent/hook-state.json` nếu có). | ≤150 | Giữ ngữ cảnh, cờ `index_stale`, `recovered_bug`. |
+| 3 | Đọc `.agent/pending/_index.md` (≤20 dòng). | ≤100 | Xem nhanh ứng viên chờ duyệt, không đọc cả JSONL. |
+| 4 | Đọc session mới nhất trong `.agent/sessions/`. Nếu có bug `investigating`/`loop-detected`/`paused` → nạp vào `current_bug`; **không** reset `attempts_total` hay `eliminated`. | ≤200 | Tiếp nối xuyên phiên và bắt loop xuyên phiên. |
+| 5 | Nếu có mục `pending` → **HỎI USER duyệt (STOP chờ trả lời)**. | — | User kiểm soát tri thức vào `wiki/`. |
+| 6 | Nếu task có domain liên quan → đọc `wiki/_bug-index.md`. | ≤200 | Kích hoạt Tầng 1 trước khi thiết kế/code. |
+| 7 | Khi gặp lỗi → chạy **Recall Engine (Lớp 1 → 2 → 3)** (`.agent/references/bug-recall-3tier.md`). | ≤300 | Tái sử dụng đúng ngữ cảnh, tránh fix sai. |
+| 8 | Grep `wiki/` và `projects/` theo tag trong `## Tags` nếu cần. | ≤200 | Thu hẹp ứng viên trước khi mở file. |
+| 9 | Chỉ mở file cụ thể khi `INDEX.md` / `raw/_manifest.md` trỏ tới (tối đa 2–3 file). | ≤300/file | Bảo vệ ngân sách token. |
+| 10 | Ghi **Brainstorm block** vào `projects/<current>/journal.md` (kèm Proactive Recall + Loop Prevention). | ~150 | Cắt sai lệch trước khi code. |
+| 11 | **Grilling session** nếu yêu cầu chưa rõ (Matt Pocock). | — | Làm rõ ràng buộc và biên nghiệp vụ. |
+| 12 | Giả định chưa chắc → **HỎI USER, KHÔNG tự suy diễn**. | — | Ngăn lỗi do đoán mò. |
+| 13 | Code (YAGNI — Ponytail) + TDD (Superpowers). Trước mỗi lần thử fix → chạy **5 kiểm tra** (`.agent/references/loop-detection.md`); chạm ngưỡng → DỪNG báo cáo; chỉ **Phase Reset** `attempts_this_phase` khi user cung cấp thông tin mới. | ngoài | Chặn "tự mò", giữ lịch sử `attempts_total`. |
+| 14 | Nếu làm UI → tra catalog `ui-ux-pro-max`, không đoán màu/font/UX. | — | Giữ nhất quán thẩm mỹ và tương phản. |
+| 15 | Test + xác minh thực tế trước khi tuyên bố xong. | ngoài | Chặn "xong ảo". |
+| 16 | Chạy **Application Checklist 17 mục** (`.agent/references/self-correction-checklist.md`). | — | Đảm bảo không sót bước kiểm tra. |
+| 17 | Ghi `journal.md` + **append NGAY** vào `.agent/pending/`: `lessons`, `decisions`, `patterns`, `bugs`, `loops`, `self-corrections`, `conflicts`. | ~200 | Lưu bằng chứng khi còn tươi mới. |
+| 18 | Cập nhật `INDEX.md` (+ `MAP.md`) + `.agent/state.json` (tăng `sessions_count`, dọn `read_set: []`, kiểm tra bảo trì mỗi 5 phiên). | ~150 | Đồng bộ bản đồ và kết thúc phiên gọn. |
 
-*Ghi chú ngân sách:* tổng đọc đầu phiên điển hình (bước 1–5) giữ trong khoảng 800–1500 token; nếu một file quá dài vượt ngưỡng, chỉ đọc phần cần thiết hoặc đề xuất tách note.
+## 3. Quy tắc nghiêm khắc (mỗi mục kèm "Vì sao")
 
-## 2. Cấm tuyệt đối
+### Cấm tuyệt đối (15 mục)
+1. Tự tạo `.obsidian/` — *Vì sao:* Obsidian tự khởi tạo cấu hình workspace.
+2. Sửa `.obsidian/` — *Vì sao:* dễ hỏng plugin/thiết lập giao diện của user.
+3. Xóa note `wiki/`/`projects/` không có xác nhận user — *Vì sao:* mất tri thức, gãy backlink.
+4. Đọc toàn bộ vault để "hiểu ngữ cảnh" — *Vì sao:* vỡ budget token, loãng ngữ cảnh.
+5. Bịa link `[[không-tồn-tại]]` — *Vì sao:* tạo đồ thị giả gây suy diễn sai.
+6. Bịa API, tên file, đường dẫn — *Vì sao:* sinh code lỗi và làm bẩn tri thức.
+7. Code trước khi brainstorm — *Vì sao:* chọn sai kiến trúc, vi phạm YAGNI.
+8. Ghi đè file khi hash không khớp — *Vì sao:* mất chỉnh sửa song song của user.
+9. Tự ghi vào `wiki/` từ `pending/` không có user duyệt — *Vì sao:* phá ranh giới kiểm soát.
+10. Xóa dòng trong `pending/*.jsonl` — *Vì sao:* mất vết kiểm toán append-only.
+11. Ghi đè mục đã `approved`/`rejected` — *Vì sao:* quyết định của user là bất biến.
+12. Áp fix cũ mà không kiểm tra Context (Tầng 3) — *Vì sao:* dễ sửa sai context và tự tin sai.
+13. Tiếp tục thử fix khi chạm ngưỡng Loop Detection — *Vì sao:* đốt token và làm hỏng code thêm.
+14. Thử lại giả thuyết đã có trong `eliminated` (trừ khi có thông tin mới và khai báo `retried_in_phase`) — *Vì sao:* tránh lặp lại hướng đã bác bỏ.
+15. Reset `attempts_total` hoặc `eliminated` khi sang phiên mới / Phase Reset — *Vì sao:* đó là lịch sử và tài sản xuyên phiên (chỉ reset `attempts_this_phase` khi có thông tin mới).
 
-1. **Tự tạo vault Obsidian** — *Vì sao:* vault là tài sản cá nhân do người dùng tự khởi tạo và quản lý vị trí; agent tự tạo dễ ghi nhầm nơi và phá cấu trúc hiện có.
-2. **Sửa `.obsidian/`** — *Vì sao:* thư mục cấu hình và plugin của giao diện Obsidian, sửa sai có thể làm hỏng workspace hoặc mất thiết lập người dùng.
-3. **Xóa note trong `wiki/` hoặc `projects/` khi chưa có xác nhận người dùng** — *Vì sao:* làm mất tri thức tích lũy và gây gãy hàng loạt `[[link]]` ngược.
-4. **Đọc toàn bộ vault để "hiểu ngữ cảnh"** — *Vì sao:* phá vỡ ngân sách token, làm loãng sự chú ý và gây bỏ sót quy tắc quan trọng.
-5. **Bịa link `[[không-tồn-tại]]`** — *Vì sao:* tạo đồ thị giả, khiến agent phiên sau tìm sai hoặc suy diễn từ nguồn rỗng.
-6. **Bịa API, tên file hoặc đường dẫn** — *Vì sao:* dẫn tới code lỗi và hỏng tính tin cậy của toàn bộ tri thức ghi lại.
-7. **Code trước khi brainstorm (với task `code`)** — *Vì sao:* đi thẳng vào cài đặt dễ chọn sai kiến trúc, vi phạm YAGNI và làm lãng phí vòng TDD.
-8. **Ghi đè file khi hash (hoặc fallback mtime+size+nguyên văn) không khớp** — *Vì sao:* có thể ghi đè lên chỉnh sửa song song của người dùng trong Obsidian hoặc agent khác, gây mất dữ liệu âm thầm.
+### Bắt buộc (14 mục)
+1. Mọi tham chiếu tri thức kèm `[[link]]` tới file thật — *Vì sao:* lần ngược nguồn, tìm orphan.
+2. Mọi quyết định kiến trúc tạo ADR (`projects/<slug>/decisions.md`) — *Vì sao:* lưu đánh đổi.
+3. Mọi bài học append `pending/lessons.jsonl` — *Vì sao:* đi qua cổng duyệt user.
+4. Mọi bug khó append `pending/bugs.jsonl` (đủ 5 giai đoạn) — *Vì sao:* tích lũy cả giả thuyết sai.
+5. Mọi loop append `pending/loops.jsonl` — *Vì sao:* phát hiện bug `loop-prone` về sau.
+6. Mọi self-correction append `pending/self-corrections.jsonl` — *Vì sao:* sửa sai suy luận hệ thống.
+7. Mọi xung đột ghi `pending/conflicts.jsonl`, HỎI USER — *Vì sao:* agent không tự phán.
+8. Không tìm thấy trong vault → nói `"Không có trong vault."` — *Vì sao:* chặn ảo giác.
+9. Append `pending/` NGAY khi phát hiện sự kiện — *Vì sao:* tránh mất nếu phiên ngắt.
+10. Script hook không bao giờ throw exception — *Vì sao:* không làm tắc luồng làm việc.
+11. ≥ 2 bug khớp triệu chứng → PHẢI kiểm tra Tầng 3 — *Vì sao:* phân biệt root cause khác nhau.
+12. Không chắc context → HỎI USER — *Vì sao:* an toàn hơn đoán mò.
+13. Đọc session gần nhất đầu phiên — *Vì sao:* không đứt mạch điều tra bug khó.
+14. Nạp `current_bug` từ session trước nếu có (`investigating`/`loop-detected`/`paused`) — *Vì sao:* giữ chính xác `phase`, `attempts_total` & `eliminated`.
 
-## 3. Bắt buộc
+## 4. Hợp đồng `INDEX.md` & phân quyền file
 
-1. **Mọi tham chiếu tri thức phải kèm `[[link]]` tới file thật** (dùng đường dẫn tương đối từ gốc vault, bỏ `.md`, ví dụ `[[wiki/tech/sqlite-wal]]`) — *Vì sao:* để người dùng và agent lần ngược nguồn gốc và phát hiện note mồ côi.
-2. **Mọi quyết định kiến trúc phải tạo ADR** trong `projects/<slug>/decisions.md` — *Vì sao:* lưu lại bối cảnh và đánh đổi để phiên sau không lật ngược quyết định vô cớ.
-3. **Mọi bài học phải tạo note riêng trong `wiki/lessons/`** (`projects/<slug>/lessons.md` chỉ giữ danh sách `[[link]]` + 1 dòng ngữ cảnh) — *Vì sao:* giúp bài học tìm kiếm và tái sử dụng được xuyên suốt nhiều dự án.
-4. **Mọi xung đột tri thức phải ghi vào `wiki/_conflicts.md` và HỎI NGƯỜI DÙNG** — *Vì sao:* agent không được tự phán bên nào đúng khi hai nguồn đáng tin mâu thuẫn.
-5. **Không tìm thấy trong vault thì nói đúng câu `"Không có trong vault."`** — *Vì sao:* ngăn ảo giác và buộc kiểm tra lại hoặc hỏi người dùng thay vì đoán mò.
-6. **Chỉ dùng tag có trong mục `## Tags` của `INDEX.md`** (kebab-case); tag mới phải thêm vào từ điển trước khi dùng — *Vì sao:* tránh phân mảnh kiểu `sqlite`/`SQLite`/`sqlite3` làm grep sót kết quả.
-7. **Kiểm tra hash precondition trước mọi lần ghi file** — *Vì sao:* bảo vệ dữ liệu khỏi ghi đè khi file bị đổi ngoài phiên.
+- **Format dòng `INDEX.md`:** `- [tag1, tag2] <relative-path> — <1 câu mô tả> — updated: YYYY-MM-DD` (≤300 dòng; dùng tag trong `## Tags`).
+- **Phạm vi đọc:** `INDEX.md` (gồm sub-index) **∪** `raw/_manifest.md` **∪** `.agent/pending/_index.md` **∪** `wiki/_bug-index.md` **∪** `wiki/_bug-context-map.md` **∪** `.agent/sessions/` (chỉ file mới nhất).
+- **Tách quyền sở hữu (chống xung đột hash):**
+  - **Hook CHỈ ghi:** `.agent/hook-log.md`, `.agent/hook-state.json`, `.agent/pending/_index.md`, `.agent/sessions/*.md`.
+  - **Agent ghi:** `.agent/log.md`, `.agent/state.json`, `.agent/pending/*.jsonl` (append-only), `INDEX.md`, `MAP.md`, `wiki/`, `projects/`, `raw/_manifest.md`.
+- **An toàn ghi:** lưu `{path, sha256, mtime, size}` vào `read_set`; so `mtime+size` trước, khác thì kiểm SHA-256 shell (`sha256sum`/`Get-FileHash`) hoặc fallback đọc lại so nguyên văn; xung đột → từ chối, ghi `CONFLICT` vào `.agent/log.md`, đọc lại, thử lại tối đa 2 lần rồi hỏi user.
 
-## 4. Hợp đồng `INDEX.md`
+## 5. Tài liệu tham chiếu (chỉ mở khi cần)
 
-`INDEX.md` là nguồn chân lý duy nhất (single source of truth). Tối đa **300 dòng**.
-
-- **Định dạng mỗi dòng mục:**
-  `- [tag1, tag2] <relative-path> — <1 câu mô tả> — updated: YYYY-MM-DD`
-- **Từ điển tag:** nằm ở mục `## Tags` đầu `INDEX.md` (khoảng 20–50 tag kebab-case).
-- **Phạm vi agent được phép đọc:** chỉ file có trong `INDEX.md` (gồm sub-index nếu có) **∪** file có trong `raw/_manifest.md`, trừ khi người dùng nêu rõ đường dẫn khác. `INDEX.md` có 1 dòng ở mục `## Raw` trỏ tới `raw/_manifest.md`; từng raw note không liệt kê trong `INDEX.md`.
-- **Khi nào phải cập nhật `INDEX.md`:** ngay khi tạo note mới trong `wiki/` hoặc `projects/`, khi sửa nội dung khiến `updated:` hoặc mô tả thay đổi, hoặc sau khi người dùng xác nhận xóa/đổi tên note.
-- **Khi vượt 300 dòng:** đề xuất người dùng xác nhận tách thành `INDEX.md` (tổng quan) + `wiki/_index.md` + `projects/_index.md` (mỗi file ≤300 dòng).
-
-## 5. Ranh giới tự quyết và hỏi người dùng
-
-| Hành động | Agent tự quyết? | Ghi chú |
-| :--- | :--- | :--- |
-| Cập nhật `INDEX.md`, `MAP.md`, `*_index.md`, `raw/_manifest.md`, `wiki/_conflicts.md`, `.agent/log.md`, `.agent/state.json`, `canvases/*.canvas` | Có | Vẫn phải kiểm tra hash precondition trước khi ghi. |
-| Tạo note mới trong `wiki/` hoặc `projects/` | Có | Precondition: file chưa tồn tại; cập nhật `INDEX.md` ngay sau đó. |
-| Chỉnh sửa / bổ sung note `wiki/` đã có | Có | Chỉ append hoặc chỉnh gọn, bắt buộc cập nhật `updated:`. |
-| Di chuyển raw note sang `raw/_archived/` sau khi chưng cất | Có | Cập nhật `raw/_manifest.md` và link `source:` trong wiki. |
-| Xóa, đổi tên file trong `wiki/` hoặc `projects/` | **Không — hỏi user** | Liệt kê backlink bị ảnh hưởng trước khi hỏi. |
-| Rebuild toàn bộ `INDEX.md` hoặc tách sub-index khi >300 dòng | **Không — hỏi user** | Đưa ra bản chênh lệch (diff) dự kiến. |
-| Sửa `.agent/rules.md` | **Không — hỏi user** | Tránh agent tự làm yếu luật của chính mình. |
-| Giải quyết mục đang `open` trong `wiki/_conflicts.md` | **Không — hỏi user** | Chỉ cập nhật `resolved` sau khi user chọn phương án. |
-
-## 6. Tóm tắt an toàn ghi & phản hồi khi thiếu thông tin
-
-1. Khi đọc file sẽ có thể sửa: ghi `{path, sha256, mtime, size}` vào `read_set` của `.agent/state.json`.
-2. Trước khi ghi: so nhanh `mtime` + `size`; khác hoặc không chắc → tính lại SHA-256 (shell) hoặc đọc lại so nguyên văn (fallback không shell).
-3. Nếu không khớp → **từ chối ghi**, ghi dòng `CONFLICT` vào `.agent/log.md`, đọc lại bản mới, hợp nhất thay đổi và thử lại (tối đa 2 lần rồi hỏi user).
-4. Với file mới: precondition là file **chưa tồn tại**.
-5. Sau khi ghi thành công: cập nhật `{sha256, mtime, size}` mới vào `read_set`.
-
-Khi tra cứu không ra kết quả trong `INDEX.md`, `raw/_manifest.md` hoặc grep → trả lời: **"Không có trong vault."** (kèm gợi ý thêm vào `raw/inbox/` nếu người dùng muốn lưu).
-
-## 7. Khi nào đọc file tham chiếu nào
-
-| Tình huống | Đọc file |
+| Khi nào | Đọc file |
 | :--- | :--- |
-| Chuẩn bị ghi file hoặc gặp xung đột hash | `.agent/references/write-safety.md` |
-| Xử lý ghi chú trong `raw/` sang `wiki/` | `.agent/references/distill.md` |
-| Bắt đầu task `code` hoặc được phép làm `spike` | `.agent/references/dev-loop.md` |
-| Tạo ADR, promote quyết định, ghi bài học, pattern, GLOSSARY | `.agent/references/knowledge-records.md` |
-| Tới chu kỳ bảo trì hoặc user gọi bảo trì thủ công | `.agent/references/maintenance.md` |
-| Khởi tạo, kiểm tra hoặc sửa cấu trúc `.agent/state.json` | `.agent/references/state-schema.md` |
-| Định dạng `INDEX.md`, sub-index, `MAP.md`, hoặc file `.canvas` | `.agent/references/index-map-canvas.md` |
+| Gặp lỗi khó, chạy Recall Engine 3 lớp, chưng cất `wiki/bugs/` | `.agent/references/bug-recall-3tier.md` |
+| Trước khi thử fix, nghi loop, hoặc loop xuyên phiên | `.agent/references/loop-detection.md` |
+| Ghi Self-Correction, chạy Application Checklist 17 mục, UI/YAGNI | `.agent/references/self-correction-checklist.md` |
+| Append / duyệt / từ chối 7 file `pending/*.jsonl` | `.agent/references/pending-queue.md` |
+| Cấu hình & vận hành hook Antigravity / Claude Code | `.agent/references/hooks.md` |
+| Ghi file an toàn & xử lý xung đột hash | `.agent/references/write-safety.md` |
+| Chưng cất `raw/` → `wiki/` | `.agent/references/distill.md` |
+| Brainstorm, Proactive Recall, TDD & YAGNI | `.agent/references/dev-loop.md` |
+| Quy ước ADR, lessons, pattern, GLOSSARY | `.agent/references/knowledge-records.md` |
+| Bảo trì định kỳ mỗi 5 phiên | `.agent/references/maintenance.md` |
+| Lược đồ `state.json` (`current_bug`) & `hook-state.json` | `.agent/references/state-schema.md` |
+| Định dạng `INDEX.md`, sub-index, `MAP.md`, `.canvas` | `.agent/references/index-map-canvas.md` |

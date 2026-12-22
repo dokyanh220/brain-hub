@@ -18,11 +18,17 @@ Trước khi viết dòng code production đầu tiên của một tính năng/t
 ### Brainstorm — <tên tính năng / task>
 - **Mục tiêu:** <1–2 câu đo được>
 - **Ràng buộc:** <hiệu năng, bảo mật, phụ thuộc, liên quan [[wiki/decisions/...]]>
+- **Proactive Recall & Loop Prevention:**
+  - Domain liên quan: <frontend / backend / database...>
+  - Bug đã gặp (grep `wiki/_bug-index.md`): <liệt kê [[wiki/bugs/...]] hoặc "Không có">
+  - Pattern / Lesson / Decision liên quan: <liệt kê [[link]]>
+  - Có bug `loop-prone` không? <nếu có → cảnh báo user + xem `what_worked_eventually`>
+  - Rủi ro tái diễn: `cao | trung bình | thấp` — Phòng ngừa sẽ áp dụng: <cụ thể>
 - **Phương án cân nhắc (≥ 2):**
   1. <Phương án A> — ưu: ..., nhược: ...
   2. <Phương án B> — ưu: ..., nhược: ...
 - **Rủi ro & trường hợp biên:** <ví dụ: xung đột ID, input rỗng, timeout DB>
-- **YAGNI — xóa/không làm gì được?** <liệt kê thứ cố tình CHƯA làm>
+- **YAGNI (Lite/Full/Ultra) — xóa/không làm gì được?** <liệt kê thứ cố tình CHƯA làm>
 - **Câu hỏi cần hỏi user (nếu còn mơ hồ):** <câu hỏi cụ thể kèm đề xuất>
 - **Quyết định chọn:** <phương án nào, vì sao; nếu ảnh hưởng kiến trúc → tạo ADR-XXX>
 ```
@@ -36,7 +42,7 @@ Trước khi viết dòng code production đầu tiên của một tính năng/t
 1. **Đỏ (Red):** viết 1 test nhỏ nhất mô tả hành vi mong muốn. Chạy test và **xác nhận nó thất bại** đúng vì lý do chưa cài đặt (không phải lỗi cú pháp).
 2. **Xanh (Green):** viết lượng code production **tối thiểu** để bài test vừa rồi đi qua. Không thêm nhánh phòng xa chưa có test.
 3. **Refactor:** dọn trùng lặp, đặt tên rõ, kiểm tra lại **mọi** test vẫn xanh.
-4. Lặp lại cho hành vi tiếp theo. Ghi tóm tắt chu trình đỏ/xanh chính vào `journal.md` (ví dụ: `Test collision → RED → thêm retry → GREEN`).
+4. Lặp lại cho hành vi tiếp theo. **Trước mỗi lần thử fix lỗi**, chạy kiểm tra Loop Detection 3 lớp (`.agent/references/loop-detection.md`) — chạm ngưỡng thì **DỪNG ngay** và báo cáo user. Ghi tóm tắt chu trình đỏ/xanh chính vào `journal.md`.
 
 **Ngoại lệ duy nhất:** `spike` đã được người dùng đồng ý rõ ràng (phải ghi rõ trong `journal.md` là `SPIKE — sẽ xóa sau`). Khi kết thúc spike, xóa mã spike và ghi kết quả học được vào `journal.md` hoặc `wiki/lessons/`.
 

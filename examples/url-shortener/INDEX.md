@@ -1,11 +1,11 @@
 # INDEX
 
-Bản đồ tổng của vault mẫu `url-shortener` (chỉ để tham khảo cách vận hành, không phải vault thật). Tối đa **300 dòng**.
+Bản đồ tổng của vault mẫu `url-shortener` (OEB v2.0 — chỉ để tham khảo). Tối đa **300 dòng**.
 Định dạng: `- [tag1, tag2] <relative-path> — <1 câu mô tả> — updated: YYYY-MM-DD`
 
 ## Tags
 <!-- Từ điển tag kiểm soát (kebab-case) -->
-architecture, backend, conflict, database, decision, glossary, lesson, nodejs, pattern, performance, raw, sqlite, tdd, testing, typescript
+architecture, backend, bug, conflict, database, decision, glossary, lesson, loop-prone, nodejs, pattern, performance, raw, sqlite, tdd, testing, typescript
 
 ## Raw
 - [raw] raw/_manifest.md — Danh sách toàn bộ ghi chú thô và trạng thái xử lý — updated: 2026-12-22
@@ -15,7 +15,11 @@ architecture, backend, conflict, database, decision, glossary, lesson, nodejs, p
 - [database, pattern, sqlite, typescript] wiki/patterns/repository-pattern-sqlite.md — Tách lớp repository mỏng cho SQLite để test dễ bằng DB trong bộ nhớ — updated: 2026-12-22
 - [database, lesson, sqlite, testing] wiki/lessons/sqlite-busy-timeout.md — Luôn đặt `busy_timeout` khi chạy test song song trên cùng file SQLite — updated: 2026-12-22
 - [lesson, tdd, testing] wiki/lessons/test-collision-with-seeded-random.md — Tránh dùng dữ liệu ngẫu nhiên không cố định seed khi test chống va chạm mã rút gọn — updated: 2026-12-22
+- [bug, database, sqlite, testing] wiki/bugs/sqlite-busy-parallel-tests.md — Bug 3 tầng: `SQLITE_BUSY` do `busy_timeout = 0` khi test song song — updated: 2026-12-22
+- [bug, database, loop-prone, sqlite] wiki/bugs/sqlite-lock-unclosed-transaction.md — Bug 3 tầng (`loop-prone`): `SQLITE_BUSY` treo vì thiếu `ROLLBACK` trong `catch` — updated: 2026-12-22
 - [database, performance, sqlite] wiki/tech/sqlite-wal.md — Bật chế độ WAL cho SQLite để đọc đồng thời khi có thao tác ghi — updated: 2026-12-20
+- [bug, database] wiki/_bug-index.md — Symptom Index (Tầng 1) tra cứu nhanh theo triệu chứng và domain — updated: 2026-12-22
+- [bug, database] wiki/_bug-context-map.md — Context Map (Tầng 3) phân biệt các bug trông giống nhau — updated: 2026-12-22
 - [conflict, database, sqlite] wiki/_conflicts.md — Theo dõi xung đột tri thức chưa giải quyết (đang mở C-001) — updated: 2026-12-22
 
 ## Projects

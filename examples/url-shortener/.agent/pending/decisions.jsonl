@@ -1,0 +1,2 @@
+{"id":"D-20261221-01","ts":"2026-12-21T10:12:00Z","status":"pending","title":"Chọn SQLite cho dịch vụ đơn node quy mô nhỏ","summary":"Giảm chi phí vận hành MVP và test :memory: cực nhanh.","evidence":["[[projects/2026-12-url-shortener/decisions#ADR-001]]"],"project":"projects/2026-12-url-shortener","tags":["architecture","database","sqlite","decision"]}
+{"id":"D-20261221-01","ts":"2026-12-21T10:20:00Z","status":"approved","decided_by":"user","target":"wiki/decisions/sqlite-for-small-services.md","reason":"Tái sử dụng được cho các dịch vụ nhỏ sau này."}

@@ -2,10 +2,11 @@
   "version": 1,
   "vault_path": "C:/duong-dan-toi-vault-cua-ban",
   "current_project": null,
+  "current_bug": null,
   "last_session": {
     "date": "YYYY-MM-DD",
-    "task": "khoi-tao-vault",
-    "summary": "Vault mới khởi tạo từ templates.",
+    "task": "khoi-tao-oeb",
+    "summary": "Vault mới khởi tạo từ templates OEB v2.",
     "next_steps": [
       "Thêm ghi chú đầu tiên vào raw/inbox/ hoặc tạo dự án mới trong projects/"
     ]

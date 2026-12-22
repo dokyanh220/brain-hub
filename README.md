@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="./assets/logo.webp" alt="brain-hub logo" width="200" style="border-radius: 25%;" />
+  <img src="./assets/logo.webp" alt="OEB brain-hub logo" width="180" />
 </p>
 
-<h1 align="center">brain-hub</h1>
+<h1 align="center">OEB — Obsidian Experience Brain (v2.0)</h1>
 
 <p align="center">
-  Bộ skill vận hành <strong>Second Brain</strong> cá nhân trên <strong>Obsidian</strong> cho AI Agent (Antigravity, Claude Code, Codex, Cursor…).
+  <strong>@dokyanh/brain-hub</strong> — CLI, skill, templates và hooks vận hành <strong>Second Brain</strong> trên <strong>Obsidian</strong> cho AI Agent với <strong>3 tầng gợi nhớ lỗi</strong>, <strong>Loop Detection xuyên phiên</strong>, <strong>Self-Correction</strong> và <strong>Pending Queue</strong> có duyệt.
 </p>
 
 <p align="center">
@@ -14,95 +14,75 @@
 
 ---
 
-## Mục tiêu
+## Điểm đột phá của OEB v2.0: 3 Tầng Gợi Nhớ Lỗi
 
-`brain-hub` là một **skill package** (không chứa code ứng dụng, không tự tạo vault Obsidian) giúp AI Agent:
+| Tầng | Tên | Câu hỏi trả lời | File trong vault |
+| :--- | :--- | :--- | :--- |
+| **Tầng 1** | Nhớ lỗi (*Symptom*) | "Cái này tôi đã gặp chưa?" | `wiki/_bug-index.md` |
+| **Tầng 2** | Nhớ cách sửa (*Fix*) | "Đã gặp thì sửa thế nào?" | `wiki/bugs/<bug-slug>.md` |
+| **Tầng 3** | Nhớ ngữ cảnh (*Context*) | "Lần này có giống lần trước không?" | `wiki/_bug-context-map.md` |
 
-- **Tích lũy kinh nghiệm** xuyên suốt nhiều dự án qua `wiki/`, `ADR` và `lessons`.
-- **Tra cứu tri thức trước khi code** thông qua `INDEX.md`, từ điển tag kiểm soát và grep có mục tiêu.
-- **Tiết kiệm token tối đa** (~800–1500 token mỗi phiên nhờ progressive disclosure).
-- **An toàn dữ liệu** với kiểm tra SHA-256 precondition trước mọi lần ghi file (có fallback `mtime` + `size` + so nguyên văn khi agent không có shell).
-- **Hạn chế suy diễn** với quy trình Brainstorm → TDD → YAGNI, cấm bịa link/API, và nguyên tắc nói thẳng `"Không có trong vault."` khi không tìm thấy.
+> Thiếu Tầng 3, agent nhớ lỗi nhưng áp fix cũ sai ngữ cảnh và *tự tin vào cái sai* — nguy hiểm hơn không nhớ.
+
+### Năng lực cốt lõi
+- **Hard Bug Protocol (5 giai đoạn):** triệu chứng → giả thuyết & loại trừ (lưu cả giả thuyết *sai*) → root cause → phòng ngừa + 3 tầng → chưng cất wiki khi user duyệt.
+- **Recall Engine (3 lớp) & Proactive Recall:** chuẩn hóa error signature, kiểm tra context trước khi áp fix, cảnh báo sớm ngay trong brainstorm.
+- **Loop Detection (3 lớp, 5 loại, xuyên phiên):** phát hiện *Retry / Oscillation / Hypothesis / Escalation / Blind Patch*; giữ nguyên `attempts` và `eliminated` qua `.agent/sessions/`; chạm ngưỡng → **DỪNG** và báo cáo.
+- **Self-Correction (4 loại):** `knowledge-gap`, `reasoning-error`, `pattern-misuse`, `recall-failure`.
+- **12 Anti-Hallucination Rules & Application Checklist 17 mục** (tổng hợp Ponytail, Superpowers, Matt Pocock, ui-ux-pro-max, Anthropic Skills).
+- **Pending Queue (7 file `.jsonl` append-only):** agent tự động *ghi chép*, user là người *phán xét*.
+- **Hooks Node.js (0 token) & SHA-256 precondition:** tách quyền sở hữu file giữa hook và agent để không xung đột hash.
 
 ---
 
-## Cấu trúc repository
+## Cấu trúc package (`@dokyanh/brain-hub`)
 
 ```text
 brain-hub/
-├── assets/
-│   └── logo.webp                    # Logo dự án
+├── package.json                     # "@dokyanh/brain-hub" v2.0.0, bin: brain-hub
+├── bin/brain-hub.js                 # CLI (commander): init | validate | pending reindex | install-skill
+├── lib/                             # init.js, validate.js, pending.js, fsutil.js
+├── hooks/                           # on_session_start.js, on_edit.js, on_stop.js + JSON mẫu
 ├── skill/
-│   ├── SKILL.md                     # Quy tắc cốt lõi (copy vào vault/.agent/rules.md)
-│   └── references/                  # 7 tài liệu chi tiết (chỉ đọc khi cần)
-│       ├── write-safety.md          # SHA-256 precondition & xử lý xung đột
-│       ├── distill.md               # Chưng cất raw/ → wiki/ (3 câu hỏi)
-│       ├── dev-loop.md              # Brainstorm, TDD sắt đá, YAGNI & spike
-│       ├── knowledge-records.md     # Quy ước ADR, lessons, pattern, GLOSSARY
-│       ├── maintenance.md           # Bảo trì định kỳ theo số phiên
-│       ├── state-schema.md          # Lược đồ .agent/state.json
-│       └── index-map-canvas.md      # Định dạng INDEX, sub-index, MAP & Canvas
-├── templates/                       # 15 mẫu ghi chú & file seed cho vault
-├── docs/
-│   ├── USER-GUIDE.md                # Hướng dẫn tạo vault, MCP filesystem & VAULT_PATH
-│   ├── MAINTENANCE-CHECKLIST.md     # Checklist bảo trì bản dành cho người dùng
-│   └── SELF-CHECK.md                # Đối chiếu quy tắc & kết quả kiểm tra tự động
-└── examples/
-    └── url-shortener/               # Vault mẫu thu nhỏ đã điền sẵn dữ liệu tham khảo
+│   ├── SKILL.md                     # name: oeb, 12 Anti-Hallucination, 18 bước, 15 cấm, 14 bắt buộc
+│   └── references/                  # 12 tài liệu progressive disclosure
+├── templates/                       # Raw, Wiki, Project, ADR, Bug, Self-Correction, Session, Loop...
+├── examples/url-shortener/          # Ví dụ đầy đủ: project + 2 bug 3 tầng + loop xuyên phiên + SC
+├── docs/                            # USER-GUIDE, MAINTENANCE-CHECKLIST, SELF-CHECK, PUBLISH
+└── assets/logo.webp
 ```
 
 ---
 
-## Bắt đầu nhanh
+## Cài đặt & Bắt đầu nhanh
 
-1. **Tự tạo vault trong Obsidian** (agent không được tự tạo vault và không sửa `.obsidian/`).
-2. **Copy các file từ `brain-hub/` vào vault** theo bảng trong [docs/USER-GUIDE.md](./docs/USER-GUIDE.md) (`skill/SKILL.md` → `vault/.agent/rules.md`, `skill/references/*` → `vault/.agent/references/*`, `templates/*` → `vault/templates/*`, kèm các file seed `INDEX.md`, `MAP.md`, `_manifest.md`, `_conflicts.md`, `state.json`, `log.md`).
-3. **Cấu hình MCP filesystem** (`@modelcontextprotocol/server-filesystem`) chỉ trỏ vào thư mục vault (không dùng Local REST API).
-4. **Nạp `VAULT_PATH`** qua biến môi trường hoặc thêm vào `AGENTS.md`/`CLAUDE.md` của repo code:
-   ```markdown
-   - `VAULT_PATH`: `<đường-dẫn-tuyệt-đối-tới-vault>`
-   - Đầu mỗi phiên: đọc `<VAULT_PATH>/.agent/rules.md` và tuân thủ quy trình 10 bước.
-   ```
+```bash
+# 1. Cài CLI (hoặc từ source: npm install && npm link)
+npm install -g @dokyanh/brain-hub
 
----
+# 2. Tự tạo vault trong Obsidian (để sinh .obsidian/)
+# 3. Khởi tạo OEB trong vault (+ hook global Antigravity + Claude Code + skill dự án tùy chọn)
+brain-hub init --vault "C:/Users/ten-ban/Obsidian/my-second-brain" --global --claude
 
-## Sử dụng với Antigravity (global)
+# 4. Cài skill global `oeb` cho Antigravity
+brain-hub install-skill
 
-Copy thư mục `skill/` vào thư mục skill global của Antigravity:
-
-```text
-~/.gemini/config/skills/obsidian-second-brain/
-├── SKILL.md
-└── references/
-    └── *.md
+# 5. Kiểm tra sức khỏe vault
+brain-hub validate
+brain-hub pending reindex
 ```
 
-Với Windows PowerShell:
-
-```powershell
-$dest = "$env:USERPROFILE\.gemini\config\skills\obsidian-second-brain"
-New-Item -ItemType Directory -Force -Path $dest | Out-Null
-Copy-Item -Path ".\skill\*" -Destination $dest -Recurse -Force
-```
-
----
-
-## Nguyên tắc thiết kế cốt lõi
-
-- **Vault do người dùng sở hữu** — agent chỉ đọc/ghi qua MCP filesystem trong phạm vi `INDEX.md` ∪ `raw/_manifest.md`.
-- **Hash precondition trước mọi lần ghi** — xung đột → từ chối ghi, ghi `CONFLICT` vào `.agent/log.md`, đọc lại rồi thử lại.
-- **`raw/` chỉ ghi, không sửa** — trạng thái (`pending`/`distilled`/`archived`) lưu ở `raw/_manifest.md`; chưng cất xong chuyển sang `raw/_archived/`.
-- **Chưa dùng Vector DB ở giai đoạn 1** — chỉ cân nhắc khi vault vượt > 1.000 ghi chú hoặc có nhu cầu truy xuất ngữ nghĩa rõ ràng.
-- **Bảo trì định kỳ** — mặc định mỗi 5 phiên (tùy chỉnh qua `maintenance_every` trong `.agent/state.json` hoặc gọi thủ công).
+Cần cài skill cấp dự án riêng lẻ? Thêm `--project-skill "<đường-dẫn-repo>"` khi chạy `brain-hub init`.
 
 ---
 
 ## Tài liệu
 
 - [Hướng dẫn sử dụng đầy đủ](./docs/USER-GUIDE.md)
-- [Checklist bảo trì vault](./docs/MAINTENANCE-CHECKLIST.md)
+- [Checklist bảo trì 7 mục](./docs/MAINTENANCE-CHECKLIST.md)
 - [Báo cáo tự kiểm tra (SELF-CHECK)](./docs/SELF-CHECK.md)
-- [Ví dụ dự án mẫu `url-shortener`](./examples/url-shortener/INDEX.md)
+- [Hướng dẫn publish GitHub & npm](./docs/PUBLISH.md)
+- [Ví dụ `url-shortener` (2 bug giống signature, khác root cause + loop xuyên phiên)](./examples/url-shortener/INDEX.md)
 
 ---
 

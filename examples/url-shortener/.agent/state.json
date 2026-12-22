@@ -2,12 +2,13 @@
   "version": 1,
   "vault_path": "C:/duong-dan-vi-du/obsidian-vault-url-shortener",
   "current_project": "projects/2026-12-url-shortener",
+  "current_bug": null,
   "last_session": {
     "date": "2026-12-22",
-    "task": "code: bộ mã hóa base62 và test chống va chạm",
-    "summary": "Hoàn thành encodeBase62/decodeBase62 bằng TDD, thêm ADR-002 và bài học test-collision-with-seeded-random.",
+    "task": "code: bộ mã hóa base62 & đóng bug loop SQLITE_BUSY",
+    "summary": "Hoàn thành encodeBase62 bằng TDD, đóng bug-20261221-002 (thiếu ROLLBACK) sau 1 loop xuyên 2 phiên và ghi self-correction.",
     "next_steps": [
-      "Hỏi user chốt xung đột C-001 (SQLite WAL trên ổ mạng)",
+      "Hỏi user duyệt các mục pending (conflicts, loops, self-corrections)",
       "Xử lý raw/ideas/2026-12-10-base62-vs-nanoid.md (đang pending > 7 ngày)"
     ]
   },

@@ -1,0 +1,173 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+
+function readStdinJson() {
+  try {
+    if (process.stdin.isTTY) return {};
+    const raw = fs.readFileSync(0, 'utf8').trim();
+    if (!raw) return {};
+    return JSON.parse(raw);
+  } catch {
+    return {};
+  }
+}
+
+function getArgValue(flag) {
+  const idx = process.argv.indexOf(flag);
+  if (idx !== -1 && idx + 1 < process.argv.length) {
+    return process.argv[idx + 1];
+  }
+  return null;
+}
+
+function resolveVaultPath() {
+  const fromArg = getArgValue('--vault');
+  if (fromArg) return path.resolve(fromArg);
+  if (process.env.VAULT_PATH) return path.resolve(process.env.VAULT_PATH);
+  try {
+    const cfgPath = path.join(os.homedir(), '.oeb', 'config.json');
+    if (fs.existsSync(cfgPath)) {
+      const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+      if (cfg && cfg.vaultPath) return path.resolve(cfg.vaultPath);
+    }
+  } catch {
+    // ignore
+  }
+  return path.resolve(__dirname, '..', '..');
+}
+
+function extractEditedPath(input) {
+  const args =
+    (input && input.toolCall && input.toolCall.args) ||
+    (input && input.tool_input) ||
+    {};
+  const candidates = [args.Path, args.path, args.TargetFile, args.file_path, args.filePath];
+  for (const c of candidates) {
+    if (typeof c === 'string' && c.trim()) return c.trim();
+  }
+  return null;
+}
+
+function appendHookLog(vaultPath, line) {
+  const logPath = path.join(vaultPath, '.agent', 'hook-log.md');
+  const dir = path.dirname(logPath);
+  if (!fs.existsSync(dir)) return;
+  if (!fs.existsSync(logPath)) {
+    fs.writeFileSync(
+      logPath,
+      '# Hook Log\n\n> Chỉ hook ghi file này (tách biệt với `.agent/log.md` của agent).\n\n',
+      'utf8',
+    );
+  }
+  fs.appendFileSync(logPath, `${line}\n`, 'utf8');
+}
+
+function readJsonSafe(filePath, fallback) {
+  try {
+    if (!fs.existsSync(filePath)) return fallback;
+    const raw = fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+function main() {
+  const input = readStdinJson();
+  const vaultPath = resolveVaultPath();
+  const editedRaw = extractEditedPath(input);
+
+  if (!editedRaw || !fs.existsSync(path.join(vaultPath, '.agent'))) {
+    process.stdout.write(JSON.stringify({}));
+    return;
+  }
+
+  const baseCwd = typeof input.cwd === 'string' && input.cwd ? input.cwd : process.cwd();
+  const absEdited = path.isAbsolute(editedRaw)
+    ? path.resolve(editedRaw)
+    : path.resolve(baseCwd, editedRaw);
+
+  const rel = path.relative(vaultPath, absEdited).replace(/\\/g, '/');
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+    process.stdout.write(JSON.stringify({}));
+    return;
+  }
+
+  // Bỏ qua file do chính hook sở hữu để tránh vòng lặp log
+  if (
+    rel === '.agent/hook-log.md' ||
+    rel === '.agent/hook-state.json' ||
+    rel === '.agent/pending/_index.md' ||
+    rel.startsWith('.agent/sessions/')
+  ) {
+    process.stdout.write(JSON.stringify({}));
+    return;
+  }
+
+  const ts = new Date().toISOString();
+  const toolName = (input.toolCall && input.toolCall.name) || input.tool_name || 'edit';
+  appendHookLog(vaultPath, `- ${ts} EDIT (${toolName}) ${rel}`);
+
+  const hookStatePath = path.join(vaultPath, '.agent', 'hook-state.json');
+  const hookState = readJsonSafe(hookStatePath, {
+    index_stale: false,
+    stale_files: [],
+    recent_edited_files: {},
+    recovered_bug: null,
+    last_event_ts: ts,
+  });
+
+  // Đếm số lần sửa mỗi file để hỗ trợ phát hiện Loop (ngưỡng cùng file >= 3 lần)
+  const recent =
+    hookState.recent_edited_files && typeof hookState.recent_edited_files === 'object'
+      ? { ...hookState.recent_edited_files }
+      : {};
+  recent[rel] = Number(recent[rel] || 0) + 1;
+
+  // Kiểm tra file .md trong wiki/ hoặc projects/ đã có trong INDEX.md chưa
+  const staleSet = new Set(Array.isArray(hookState.stale_files) ? hookState.stale_files : []);
+  const isTrackedArea =
+    rel.endsWith('.md') &&
+    (rel.startsWith('wiki/') || rel.startsWith('projects/')) &&
+    rel !== 'wiki/_conflicts.md' &&
+    rel !== 'wiki/_bug-index.md' &&
+    rel !== 'wiki/_bug-context-map.md' &&
+    rel !== 'wiki/_index.md' &&
+    rel !== 'projects/_template.md' &&
+    rel !== 'projects/_index.md';
+
+  if (isTrackedArea) {
+    const indexPath = path.join(vaultPath, 'INDEX.md');
+    const indexText = fs.existsSync(indexPath) ? fs.readFileSync(indexPath, 'utf8') : '';
+    if (!indexText.includes(rel)) {
+      staleSet.add(rel);
+    } else {
+      staleSet.delete(rel);
+    }
+  }
+
+  const updated = {
+    index_stale: staleSet.size > 0,
+    stale_files: Array.from(staleSet).sort(),
+    recent_edited_files: recent,
+    recovered_bug: hookState.recovered_bug || null,
+    last_event_ts: ts,
+  };
+  fs.writeFileSync(hookStatePath, JSON.stringify(updated, null, 2) + '\n', 'utf8');
+
+  process.stdout.write(JSON.stringify({}));
+}
+
+try {
+  main();
+} catch {
+  try {
+    process.stdout.write(JSON.stringify({}));
+  } catch {
+    // never throw
+  }
+}
+process.exit(0);

@@ -1,0 +1,2 @@
+{"id":"P-20261222-01","ts":"2026-12-22T09:40:00Z","status":"pending","title":"Generic BaseRepository<T> cho SQLite","summary":"Đề xuất lớp generic repository dùng chung cho mọi bảng.","evidence":["[[projects/2026-12-url-shortener/journal]]"],"project":"projects/2026-12-url-shortener","tags":["pattern","sqlite","typescript"]}
+{"id":"P-20261222-01","ts":"2026-12-22T09:50:00Z","status":"rejected","decided_by":"user","target":null,"reason":"Vi phạm YAGNI vì dự án chỉ có 1 bảng links."}
