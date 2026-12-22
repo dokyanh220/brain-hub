@@ -1,0 +1,92 @@
+{
+  "nodes": [
+    {
+      "id": "p-journal",
+      "type": "file",
+      "file": "projects/2026-12-url-shortener/journal.md",
+      "x": 0,
+      "y": 0,
+      "width": 300,
+      "height": 120
+    },
+    {
+      "id": "p-decisions",
+      "type": "file",
+      "file": "projects/2026-12-url-shortener/decisions.md",
+      "x": 380,
+      "y": 0,
+      "width": 300,
+      "height": 120
+    },
+    {
+      "id": "p-glossary",
+      "type": "file",
+      "file": "projects/2026-12-url-shortener/GLOSSARY.md",
+      "x": 0,
+      "y": 180,
+      "width": 300,
+      "height": 120
+    },
+    {
+      "id": "p-lessons",
+      "type": "file",
+      "file": "projects/2026-12-url-shortener/lessons.md",
+      "x": 380,
+      "y": 180,
+      "width": 300,
+      "height": 120
+    },
+    {
+      "id": "w-decision",
+      "type": "file",
+      "file": "wiki/decisions/sqlite-for-small-services.md",
+      "x": 760,
+      "y": 0,
+      "width": 300,
+      "height": 120
+    },
+    {
+      "id": "w-pattern",
+      "type": "file",
+      "file": "wiki/patterns/repository-pattern-sqlite.md",
+      "x": 760,
+      "y": 180,
+      "width": 300,
+      "height": 120
+    }
+  ],
+  "edges": [
+    {
+      "id": "pe-1",
+      "fromNode": "p-journal",
+      "fromSide": "right",
+      "toNode": "p-decisions",
+      "toSide": "left",
+      "label": "ADR-001 / ADR-002"
+    },
+    {
+      "id": "pe-2",
+      "fromNode": "p-decisions",
+      "fromSide": "right",
+      "toNode": "w-decision",
+      "toSide": "left",
+      "label": "promote"
+    },
+    {
+      "id": "pe-3",
+      "fromNode": "p-journal",
+      "fromSide": "bottom",
+      "toNode": "p-glossary",
+      "toSide": "top",
+      "label": "ngôn ngữ chung"
+    },
+    {
+      "id": "pe-4",
+      "fromNode": "p-lessons",
+      "fromSide": "right",
+      "toNode": "w-pattern",
+      "toSide": "left",
+      "label": "liên quan"
+    }
+  ]
+}

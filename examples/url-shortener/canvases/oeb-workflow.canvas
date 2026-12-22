@@ -1,0 +1,75 @@
+{
+  "nodes": [
+    {
+      "id": "n-index",
+      "type": "file",
+      "file": "INDEX.md",
+      "x": 0,
+      "y": 0,
+      "width": 280,
+      "height": 120
+    },
+    {
+      "id": "n-state",
+      "type": "file",
+      "file": ".agent/state.json",
+      "x": 360,
+      "y": 0,
+      "width": 280,
+      "height": 120
+    },
+    {
+      "id": "n-raw",
+      "type": "file",
+      "file": "raw/_manifest.md",
+      "x": 0,
+      "y": 200,
+      "width": 280,
+      "height": 120
+    },
+    {
+      "id": "n-conflicts",
+      "type": "file",
+      "file": "wiki/_conflicts.md",
+      "x": 360,
+      "y": 200,
+      "width": 280,
+      "height": 120
+    },
+    {
+      "id": "n-note",
+      "type": "text",
+      "text": "Quy trình phiên: INDEX → state → grep → mở đúng file → brainstorm → TDD → ghi lessons/ADR → cập nhật INDEX & state.json (hash precondition trước mọi lần ghi).",
+      "x": 100,
+      "y": 380,
+      "width": 440,
+      "height": 110
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-1",
+      "fromNode": "n-index",
+      "fromSide": "right",
+      "toNode": "n-state",
+      "toSide": "left",
+      "label": "bước 1 → 2"
+    },
+    {
+      "id": "e-2",
+      "fromNode": "n-raw",
+      "fromSide": "top",
+      "toNode": "n-index",
+      "toSide": "bottom",
+      "label": "distill → cập nhật INDEX"
+    },
+    {
+      "id": "e-3",
+      "fromNode": "n-raw",
+      "fromSide": "right",
+      "toNode": "n-conflicts",
+      "toSide": "left",
+      "label": "nếu mâu thuẫn → hỏi user"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+# Hệ điều hành
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Trình soạn thảo / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Obsidian (không đưa cấu hình cá nhân vào repo skill)
+.obsidian/
+.trash/
+
+# Biến môi trường & bí mật
+.env
+.env.*
+*.pem
+*.key
+
+# File tạm & log
+*.log
+*.tmp
+*.bak
+
+# Node (phòng khi chạy thử công cụ MCP/script)
+node_modules/
+npm-debug.log*
+pnpm-debug.log*

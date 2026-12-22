@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "vault_path": "C:/duong-dan-vi-du/obsidian-vault-url-shortener",
+  "current_project": "projects/2026-12-url-shortener",
+  "last_session": {
+    "date": "2026-12-22",
+    "task": "code: bộ mã hóa base62 và test chống va chạm",
+    "summary": "Hoàn thành encodeBase62/decodeBase62 bằng TDD, thêm ADR-002 và bài học test-collision-with-seeded-random.",
+    "next_steps": [
+      "Hỏi user chốt xung đột C-001 (SQLite WAL trên ổ mạng)",
+      "Xử lý raw/ideas/2026-12-10-base62-vs-nanoid.md (đang pending > 7 ngày)"
+    ]
+  },
+  "sessions_count": 2,
+  "last_cleanup_session": 0,
+  "last_cleanup": null,
+  "maintenance_every": 5,
+  "read_set": []
+}
