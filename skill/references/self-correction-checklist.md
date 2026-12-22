@@ -26,7 +26,7 @@ Ghi **ngay** khi agent nhận ra suy luận hoặc giả định của mình sai
 }
 ```
 
-## 2. Application Checklist — 17 mục (bắt buộc trước khi tuyên bố xong)
+## 2. Application Checklist — 22 mục (bắt buộc trước khi tuyên bố xong)
 
 Thiếu bất kỳ mục áp dụng nào → **KHÔNG được tuyên bố hoàn thành**.
 
@@ -37,7 +37,7 @@ Thiếu bất kỳ mục áp dụng nào → **KHÔNG được tuyên bố hoàn
 - [ ] Đã kiểm tra context theo `how_to_distinguish` chưa?
 - [ ] Nếu không chắc → đã hỏi user chưa?
 - [ ] Đã kiểm tra Loop Detection trước mỗi lần thử fix chưa?
-- [ ] Nếu `attempts >= 3` → đã dừng và báo user chưa?
+- [ ] Nếu `attempts_this_phase >= 3` → đã dừng tự mò và báo user chưa?
 - [ ] Nếu `error_signature` trùng → đã dừng chưa?
 - [ ] Nếu phát hiện loop → đã ghi `.agent/pending/loops.jsonl` chưa?
 - [ ] Đã cập nhật bug record với thông tin loop chưa?
@@ -47,6 +47,11 @@ Thiếu bất kỳ mục áp dụng nào → **KHÔNG được tuyên bố hoàn
 - [ ] Đã ghi bug record (đủ 5 giai đoạn nếu bug khó) chưa?
 - [ ] Đã ghi self-correction (nếu có sai suy luận) chưa?
 - [ ] Đã cập nhật (hoặc đưa vào pending) `wiki/_bug-index.md` và `wiki/_bug-context-map.md` chưa?
+- [ ] Nếu bắt đầu dự án mới → đã kiểm tra `projects/` và `INDEX.md` xem project đã tồn tại chưa?
+- [ ] Nếu project đã tồn tại → đã tiếp tục project cũ thay vì tạo trùng?
+- [ ] Nếu tạo project mới → đã tạo đủ 5 file (`journal`, `decisions`, `lessons`, `artifacts`, `GLOSSARY`) chưa?
+- [ ] Đã cập nhật `.agent/state.json` → `current_project` chưa?
+- [ ] Đã cập nhật `INDEX.md` + `MAP.md` chưa?
 
 ## 3. Thang YAGNI (Ponytail) & SOP UI (`ui-ux-pro-max`)
 

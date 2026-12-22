@@ -2,7 +2,7 @@
   <img src="./assets/logo.webp" alt="OEB brain-hub logo" width="180" />
 </p>
 
-<h1 align="center">OEB — Obsidian Experience Brain (v2.0)</h1>
+<h1 align="center">OEB — Obsidian Experience Brain (v2.1)</h1>
 
 <p align="center">
   <strong>@dokyanh/brain-hub</strong> — CLI, skill, templates và hooks vận hành <strong>Second Brain</strong> cá nhân trên <strong>Obsidian</strong> cho AI Agent (Antigravity, Claude Code, Cursor, Codex…).
@@ -35,7 +35,8 @@
 | :--- | :--- |
 | **3 tầng gợi nhớ lỗi** | **Tầng 1 — Nhớ lỗi** (`_bug-index.md`) → **Tầng 2 — Nhớ cách sửa** (`wiki/bugs/`) → **Tầng 3 — Nhớ ngữ cảnh** (`_bug-context-map.md`: `fix_works_when`, `fix_fails_when`, `similar_but_different`) để không áp fix cũ sai ngữ cảnh. |
 | **Loop Detection & Phase Reset** | Phát hiện 5 loại vòng lặp sửa lỗi (xuyên phiên qua `.agent/sessions/`), chạm ngưỡng → **DỪNG** báo cáo và đề xuất hướng chưa thử; chỉ reset `attempts_this_phase` khi bạn cung cấp thông tin mới, không bao giờ xóa `attempts_total` hay `eliminated`. |
-| **Pending Queue (7 file `.jsonl`)** | Agent append ứng viên (`lessons`, `decisions`, `patterns`, `bugs`, `loops`, `self-corrections`, `conflicts`) ngay khi phát hiện; đầu phiên sau dừng chờ bạn duyệt. |
+| **Project Check/Create Gate** | Tự kiểm tra `state.json`, `projects/`, `INDEX.md` trước khi tạo dự án mới (cấm tạo trùng, cấm code production khi chưa có project); hook `on_stop` & `on_session_start` tự cảnh báo nếu thiếu thư mục hoặc nghi trùng slug. |
+| **Pending Queue (7 file `.jsonl`)** | Agent append ứng viên (`lessons`, `decisions`, `patterns`, `bugs`, `loops`, `self-corrections`, `conflicts`) ngay khi phát hiện; **hỏi cuối phiên** (`📝`) và **duyệt đầu phiên sau**. |
 | **Tiết kiệm token (~800–1500/phiên)** | Đọc `INDEX.md` + `state.json` + `pending/_index.md` + session mới nhất; chỉ mở tài liệu tham chiếu khi cần (progressive disclosure). |
 | **Hooks chạy ngoài agent (0 token)** | 3 script Node.js stdlib (`on_session_start.js`, `on_edit.js`, `on_stop.js`) tự nhắc pending, khôi phục bug xuyên phiên, kiểm tra lệch `INDEX.md`, ghi session summary. |
 | **An toàn ghi file** | Kiểm tra SHA-256 precondition (có fallback `mtime` + `size` + so nguyên văn khi không có shell) và tách quyền sở hữu file giữa hook và agent. |
@@ -74,7 +75,7 @@ Kiểm tra cài đặt thành công:
 
 ```bash
 brain-hub --version
-# Kết quả mong đợi: 2.0.0
+# Kết quả mong đợi: 2.1.0
 ```
 
 ---
@@ -198,7 +199,7 @@ Kết quả mong đợi:
 
 ## 4. Hướng dẫn sử dụng hằng ngày
 
-### 4.1. Luồng 1 phiên làm việc chuẩn (18 bước)
+### 4.1. Luồng 1 phiên làm việc chuẩn (20 bước)
 
 1. **Hook `on_session_start.js` tự chạy** (0 token agent): nhắc `VAULT_PATH`, số mục `pending` chưa duyệt, cờ `RECOVERED_BUG` (nếu phiên trước đang dở bug hoặc `paused`), cờ bảo trì và `index_stale`.
 2. **Agent đọc đầu phiên (~800–1500 token):** `INDEX.md` → `.agent/state.json` → `.agent/pending/_index.md` → file mới nhất trong `.agent/sessions/`.
@@ -207,7 +208,7 @@ Kết quả mong đợi:
    - `từ chối` → agent append dòng `rejected` kèm lý do (không xóa dòng cũ).
    - `để sau` → giữ nguyên `pending`.
 4. **Trước khi code:** agent đọc `wiki/_bug-index.md` + `wiki/decisions/` + `wiki/patterns/`, viết **Brainstorm block** (kèm Proactive Recall & Loop Prevention) vào `projects/<current>/journal.md`, hỏi bạn nếu có giả định chưa rõ (**Grilling**), rồi mới viết test (TDD) và code (YAGNI).
-5. **Trong & cuối phiên:** khi phát hiện bài học, quyết định, bug khó, loop hoặc sai suy luận → agent **append ngay** vào `.agent/pending/*.jsonl`, chạy **Application Checklist 17 mục**, cập nhật `INDEX.md` và `state.json`.
+5. **Trong & cuối phiên:** khi phát hiện bài học, quyết định, bug khó, loop hoặc sai suy luận → agent **append ngay** vào `.agent/pending/*.jsonl`, chạy **Application Checklist 22 mục**, **hỏi user cuối phiên** theo mẫu `📝 Phiên này có N đề xuất ghi vào brain:` (`1 / 2 / all / none / xem chi tiết`), cập nhật `INDEX.md`, `MAP.md` và `state.json`.
 6. **Hook `on_stop.js` tự chạy** (0 token agent): tái tạo `.agent/pending/_index.md` (≤ 20 dòng) từ 7 file `.jsonl` và ghi tóm tắt phiên vào `.agent/sessions/YYYYMMDD-HHMM.md`.
 
 ---

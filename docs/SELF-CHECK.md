@@ -1,4 +1,4 @@
-# Tự kiểm tra OEB v2.0 (`SELF-CHECK.md`)
+# Tự kiểm tra OEB v2.1 (`SELF-CHECK.md`)
 
 Ngày kiểm tra: `2026-12-22`
 
@@ -51,3 +51,9 @@ Ngày kiểm tra: `2026-12-22`
 ## 5. Thử nghiệm có kiểm soát & Phase Reset (0→7)
 
 - Đầy đủ mục 0→7 (5 kiểm tra trước mỗi lần thử, mẫu `⚠️ CHẠM NGƯỠNG THỬ NGHIỆM — CHUYỂN SANG HỢP TÁC`, Phase Reset giữ `attempts_total` & `eliminated`, ngoại lệ `retried_in_phase`, `status: "paused"`, 8 Nguyên tắc vàng): `skill/references/loop-detection.md`, `templates/loop-report.md`, `templates/session-summary.md`, `skill/references/state-schema.md`, `skill/SKILL.md`, `hooks/on_{session_start,stop}.js`.
+
+## 6. Project Check/Create Gate & Hỏi cuối phiên (v2.1)
+
+- **16 Anti-Hallucination Rules**, **18 Cấm tuyệt đối**, **15 Bắt buộc**, **quy trình 20 bước**, **Application Checklist 22 mục**: đầy đủ tại `skill/SKILL.md`, `skill/references/project-lifecycle.md`, `skill/references/self-correction-checklist.md`.
+- **Hỏi user cuối phiên (`📝`) + duyệt đầu phiên sau:** `skill/references/pending-queue.md` §3.
+- **Hook kiểm tra project tự động (`on_stop.js` + `on_session_start.js`) & `lib/validate.js`:** kiểm tra thiếu thư mục `projects/<slug>/` và nghi trùng slug, ghi `[WARN]` vào `hook-log.md` + `project_warnings` vào `hook-state.json` (tách quyền sở hữu file, không xung đột hash).

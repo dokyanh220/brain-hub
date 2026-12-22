@@ -48,9 +48,11 @@ Giá trị `status`: `investigating` | `paused` | `loop-detected` | `resolved`. 
     "projects/2026-12-url-shortener/journal.md": 1
   },
   "recovered_bug": null,
+  "project_warnings": [],
   "last_event_ts": "2026-12-22T10:45:00Z"
 }
 ```
 
 - `recovered_bug`: do `on_session_start.js` nạp từ session mới nhất (hoặc `state.current_bug`) kèm `sessions_spanned` đã tăng `+1` để agent tiếp nối mà không đụng hash `state.json`.
+- `project_warnings`: mảng cảnh báo do `on_stop.js` / `on_session_start.js` ghi khi `current_project` không có thư mục tương ứng trong `projects/` hoặc có slug gần giống nghi trùng lặp.
 - `recent_edited_files`: bộ đếm số lần sửa từng file do `on_edit.js` ghi nhận (hỗ trợ phát hiện ngưỡng sửa cùng file ≥ 3 lần).

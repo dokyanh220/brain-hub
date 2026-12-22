@@ -15,9 +15,9 @@
 
 | Script | Sự kiện | Việc làm |
 | :--- | :--- | :--- |
-| `on_session_start.js` | `SessionStart` | Đọc `state.json`, đếm 7 file `pending/*.jsonl`, đọc **session mới nhất** trong `.agent/sessions/`. Nếu có bug `investigating`/`loop-detected` → lưu `recovered_bug` (giữ `attempts`, `hypotheses_tried`, `eliminated`, tăng `sessions_spanned++`) vào `hook-state.json` và inject 1 `systemMessage` ngắn nhắc `VAULT_PATH`, số pending, `recovered_bug`, bảo trì, `index_stale`. Tự phân biệt format Antigravity (`injectSteps`) & Claude Code (`hookSpecificOutput`). |
+| `on_session_start.js` | `SessionStart` | Đọc `state.json`, đếm 7 file `pending/*.jsonl`, đọc **session mới nhất** trong `.agent/sessions/`. Nếu có bug `investigating`/`loop-detected`/`paused` → lưu `recovered_bug` (giữ `phase`, `attempts_total`, `attempts_this_phase`, `eliminated`, tăng `sessions_spanned++`) vào `hook-state.json`. Đồng thời kiểm tra `project_warnings` (thiếu thư mục `current_project` hoặc trùng slug) và inject 1 `systemMessage` ngắn. Tự phân biệt format Antigravity & Claude Code. |
 | `on_edit.js` | `PostToolUse` | Khi tool ghi/sửa chạm file trong vault (trừ file hook sở hữu) → append 1 dòng audit vào `.agent/hook-log.md`, tăng bộ đếm `recent_edited_files[rel]` trong `hook-state.json` (hỗ trợ phát hiện ngưỡng sửa cùng file ≥ 3 lần), và đặt `index_stale: true` nếu note mới trong `wiki/` hoặc `projects/` chưa có trong `INDEX.md`. |
-| `on_stop.js` | `Stop` | Tái tạo `.agent/pending/_index.md` (≤ 20 dòng) từ **7 file** `*.jsonl`; ghi file tóm tắt phiên `.agent/sessions/YYYYMMDD-HHMM.md` (lưu `bug_id`, `attempts`, `hypotheses_tried`, `eliminated`, `status`, `sessions_spanned`); ghi nhắc bảo trì vào `hook-log.md` nếu đến chu kỳ. Luôn in `{}` (không chặn stop). |
+| `on_stop.js` | `Stop` | Tái tạo `.agent/pending/_index.md` (≤ 20 dòng) từ **7 file** `*.jsonl`; ghi file tóm tắt phiên `.agent/sessions/YYYYMMDD-HHMM.md` (gồm `bug_id`, `phase`, `attempts_total`, `attempts_this_phase`, `hypotheses_tried`, `eliminated`, `status`); **kiểm tra `current_project` có thư mục trong `projects/` không và kiểm tra trùng slug** (ghi `[WARN]` vào `hook-log.md` + `project_warnings` vào `hook-state.json`); ghi nhắc bảo trì vào `hook-log.md` nếu đến chu kỳ. Luôn in `{}`. |
 
 ## 3. Cấu hình hai tầng
 

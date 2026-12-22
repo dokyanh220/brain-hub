@@ -207,7 +207,32 @@ function main() {
   const pendingCounts = parsePendingCounts(path.join(vaultPath, '.agent', 'pending'));
   const recoveredBug = recoverBugFromLatestSession(vaultPath, state);
 
-  // Ghi recovered_bug vào hook-state.json (không đụng state.json của agent)
+  // Kiểm tra cảnh báo current_project thiếu thư mục hoặc trùng lặp
+  const projectWarnings = [];
+  const rawProject = state && typeof state.current_project === 'string' ? state.current_project.trim() : '';
+  if (rawProject) {
+    const slug = rawProject.replace(/^projects\//, '').replace(/\/+$/, '');
+    const projectDir = path.join(vaultPath, 'projects', slug);
+    if (!fs.existsSync(projectDir) || !fs.statSync(projectDir).isDirectory()) {
+      projectWarnings.push(`current_project=${slug} thiếu thư mục projects/${slug}/`);
+    }
+    const projectsRoot = path.join(vaultPath, 'projects');
+    if (fs.existsSync(projectsRoot)) {
+      const slugs = fs
+        .readdirSync(projectsRoot, { withFileTypes: true })
+        .filter((d) => d.isDirectory())
+        .map((d) => d.name);
+      const token = slug.split('-').pop();
+      if (token && token.length >= 3) {
+        const similar = slugs.filter((s) => s !== slug && s.toLowerCase().includes(token.toLowerCase()));
+        if (similar.length > 0) {
+          projectWarnings.push(`nghi trùng project ${slug} vs [${similar.join(', ')}]`);
+        }
+      }
+    }
+  }
+
+  // Ghi recovered_bug & project_warnings vào hook-state.json (không đụng state.json của agent)
   const nextHookState = {
     index_stale: Boolean(hookState && hookState.index_stale),
     stale_files: Array.isArray(hookState && hookState.stale_files) ? hookState.stale_files : [],
@@ -216,6 +241,7 @@ function main() {
         ? hookState.recent_edited_files
         : {},
     recovered_bug: recoveredBug,
+    project_warnings: projectWarnings,
     last_event_ts: new Date().toISOString(),
   };
   try {
@@ -231,13 +257,16 @@ function main() {
   const maintenanceDue = sessions - lastCleanup >= every;
 
   const parts = [
-    `[OEB v2] VAULT_PATH=${normalizedVault}`,
+    `[OEB v2.1] VAULT_PATH=${normalizedVault}`,
     `pending=${pendingCounts.pending} chưa chốt`,
   ];
   if (recoveredBug) {
     parts.push(
       `⚠️ RECOVERED_BUG=${recoveredBug.bug_id} (status=${recoveredBug.status}, phase=${recoveredBug.phase}, attempts_total=${recoveredBug.attempts_total}, attempts_this_phase=${recoveredBug.attempts_this_phase}, sessions_spanned=${recoveredBug.sessions_spanned}) — KHÔNG reset attempts_total/eliminated`,
     );
+  }
+  if (projectWarnings.length > 0) {
+    parts.push(`⚠️ PROJECT_WARN: ${projectWarnings.join('; ')}`);
   }
   if (pendingCounts.pending > 50) {
     parts.push('CẢNH BÁO pending > 50');

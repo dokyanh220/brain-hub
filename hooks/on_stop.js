@@ -254,6 +254,54 @@ function writeSessionSummary(vaultPath) {
 
   fs.writeFileSync(path.join(sessionsDir, `${stamp}.md`), md, 'utf8');
 
+  // Kiểm tra current_project tồn tại & nguy cơ trùng lặp slug
+  const projectWarnings = [];
+  const rawProject = state && typeof state.current_project === 'string' ? state.current_project.trim() : '';
+  if (rawProject) {
+    const slug = rawProject.replace(/^projects\//, '').replace(/\/+$/, '');
+    const projectDir = path.join(vaultPath, 'projects', slug);
+    if (!fs.existsSync(projectDir) || !fs.statSync(projectDir).isDirectory()) {
+      const msg = `current_project=${slug} nhưng projects/${slug}/ KHÔNG tồn tại — cần tạo trước khi code`;
+      projectWarnings.push(msg);
+      appendHookLog(vaultPath, `- ${now.toISOString()} [WARN] ${msg}`);
+    }
+
+    const projectsRoot = path.join(vaultPath, 'projects');
+    if (fs.existsSync(projectsRoot)) {
+      const slugs = fs
+        .readdirSync(projectsRoot, { withFileTypes: true })
+        .filter((d) => d.isDirectory())
+        .map((d) => d.name);
+      const token = slug.split('-').pop();
+      if (token && token.length >= 3) {
+        const similar = slugs.filter((s) => s !== slug && s.toLowerCase().includes(token.toLowerCase()));
+        if (similar.length > 0) {
+          const msg = `Có thể trùng project: ${slug} vs [${similar.join(', ')}]`;
+          projectWarnings.push(msg);
+          appendHookLog(vaultPath, `- ${now.toISOString()} [WARN] ${msg}`);
+        }
+      }
+    }
+  }
+
+  try {
+    const hookStatePath = path.join(agentDir, 'hook-state.json');
+    const nextHookState = {
+      index_stale: Boolean(hookState && hookState.index_stale),
+      stale_files: Array.isArray(hookState && hookState.stale_files) ? hookState.stale_files : [],
+      recent_edited_files:
+        hookState && hookState.recent_edited_files && typeof hookState.recent_edited_files === 'object'
+          ? hookState.recent_edited_files
+          : {},
+      recovered_bug: (hookState && hookState.recovered_bug) || null,
+      project_warnings: projectWarnings,
+      last_event_ts: now.toISOString(),
+    };
+    fs.writeFileSync(hookStatePath, JSON.stringify(nextHookState, null, 2) + '\n', 'utf8');
+  } catch {
+    // ignore
+  }
+
   // Nhắc bảo trì nếu tới chu kỳ
   const sessions = Number(state.sessions_count || 0);
   const lastCleanup = Number(state.last_cleanup_session || 0);
