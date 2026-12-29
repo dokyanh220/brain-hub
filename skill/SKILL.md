@@ -1,6 +1,6 @@
 ---
 name: oeb
-description: OEB (Obsidian Experience Brain) v2.1 — Second Brain trên Obsidian qua MCP filesystem với 3 tầng gợi nhớ lỗi, Hard Bug Protocol, Recall Engine, Loop Detection có Phase Reset, Self-Correction, Project Check/Create Gate, Pending Queue có hỏi cuối phiên + duyệt đầu phiên, và hash precondition. Dùng khi làm việc với kho tri thức, debug lỗi khó, khởi tạo/code dự án phần mềm.
+description: OEB (Obsidian Experience Brain) v2.1 — Second Brain trên Obsidian qua MCP filesystem với 3 tầng gợi nhớ lỗi, Hard Bug Protocol, Recall Engine, Loop Detection có Phase Reset, Self-Correction, Project Check/Create Gate, Pending Queue có hỏi cuối phiên + duyệt đầu phiên, và hash precondition. LUÔN chủ động kích hoạt cho mọi phiên làm việc dự án, thiết kế, debug, code hoặc quản lý tri thức (không cần user nhắc tên OEB).
 ---
 
 # OEB — Obsidian Experience Brain (v2.1)
@@ -16,6 +16,7 @@ Bản gốc skill nằm tại `.agent/rules.md` trong vault. **Agent tự độn
 - **Cài đặt:** mặc định global (`~/.gemini/config/skills/oeb/`), hỗ trợ project-level (`<repo>/.agents/skills/oeb/`).
 - **3 tầng gợi nhớ lỗi:** **Tầng 1 — Nhớ lỗi** (`_bug-index.md`) → **Tầng 2 — Nhớ cách sửa** (`wiki/bugs/<slug>.md`) → **Tầng 3 — Nhớ ngữ cảnh** (`_bug-context-map.md`: `fix_works_when`, `fix_fails_when`, `similar_but_different`).
 - **Project Gate:** trước khi tạo project mới, kiểm tra `state.json.current_project`, `projects/`, `INDEX.md`; chỉ tạo mới khi chắc chắn chưa tồn tại.
+- **Hiện diện rõ ràng trong lúc làm việc:** ở mỗi phiên kỹ thuật/dự án/debug, chủ động nêu ngắn gọn trạng thái **`[OEB]`** (1–2 dòng: đã tra cứu gì trong `INDEX.md` / `_bug-index.md`, có mục `pending/` nào chờ duyệt không, và cuối phiên có đề xuất `📝` gì ghi vào Second Brain không) để người dùng luôn thấy Second Brain đang học và cập nhật liên tục.
 
 ## 1. 16 Anti-Hallucination Rules (bất khả xâm phạm)
 

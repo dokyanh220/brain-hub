@@ -39,6 +39,7 @@ program
       console.log(`   - Hook Antigravity (vault): ${res.vaultHooksPath}`);
       console.log(`   - Cấu hình mặc định OEB: ${res.oebConfigPath}`);
       if (res.globalHooksPath) console.log(`   - Hook Antigravity (global): ${res.globalHooksPath}`);
+      if (res.globalRulePath) console.log(`   - Rule always-on (global): ${res.globalRulePath}`);
       if (res.claudeSettingsPath) console.log(`   - Hook Claude Code: ${res.claudeSettingsPath}`);
       if (res.projectSkillPath) console.log(`   - Skill cấp dự án: ${res.projectSkillPath}`);
       console.log('   Bước tiếp theo: cấu hình MCP filesystem trỏ vào vault và chạy `brain-hub validate`.');
