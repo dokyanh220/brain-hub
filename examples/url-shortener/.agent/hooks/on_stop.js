@@ -302,6 +302,24 @@ function writeSessionSummary(vaultPath) {
     // ignore
   }
 
+  try {
+    const actPath = path.join(vaultPath, 'ACTIVITY.md');
+    const dateHdr = `## ${now.toISOString().slice(0, 10)}`;
+    const timeStr = now.toTimeString().slice(0, 8);
+    let text = fs.existsSync(actPath)
+      ? fs.readFileSync(actPath, 'utf8')
+      : '# OEB Activity Log\n\n> Tự động ghi bởi hook (chỉ đọc với agent). Theo dõi AI gọi OEB và thao tác ghi chú.\n';
+    if (!text.includes(dateHdr)) text = `${text.trimEnd()}\n\n${dateHdr}\n`;
+    const warnNote = projectWarnings.length ? ` · warn=${projectWarnings.length}` : '';
+    fs.writeFileSync(
+      actPath,
+      `${text.trimEnd()}\n- \`${timeStr}\` **SESSION_STOP** · project=\`${rawProject || 'none'}\` · touched=${recentFiles.length}${warnNote}\n`,
+      'utf8',
+    );
+  } catch {
+    // ignore
+  }
+
   // Nhắc bảo trì nếu tới chu kỳ
   const sessions = Number(state.sessions_count || 0);
   const lastCleanup = Number(state.last_cleanup_session || 0);

@@ -5,7 +5,7 @@ Bản đồ tổng của vault mẫu `url-shortener` (OEB v2.0 — chỉ để t
 
 ## Tags
 <!-- Từ điển tag kiểm soát (kebab-case) -->
-architecture, backend, bug, conflict, database, decision, glossary, lesson, loop-prone, nodejs, pattern, performance, raw, sqlite, tdd, testing, typescript
+architecture, backend, bug, conflict, database, decision, glossary, lesson, loop-prone, nodejs, pattern, performance, playbook, raw, sqlite, tdd, testing, typescript
 
 ## Raw
 - [raw] raw/_manifest.md — Danh sách toàn bộ ghi chú thô và trạng thái xử lý — updated: 2026-12-22
@@ -17,6 +17,7 @@ architecture, backend, bug, conflict, database, decision, glossary, lesson, loop
 - [lesson, tdd, testing] wiki/lessons/test-collision-with-seeded-random.md — Tránh dùng dữ liệu ngẫu nhiên không cố định seed khi test chống va chạm mã rút gọn — updated: 2026-12-22
 - [bug, database, sqlite, testing] wiki/bugs/sqlite-busy-parallel-tests.md — Bug 3 tầng: `SQLITE_BUSY` do `busy_timeout = 0` khi test song song — updated: 2026-12-22
 - [bug, database, loop-prone, sqlite] wiki/bugs/sqlite-lock-unclosed-transaction.md — Bug 3 tầng (`loop-prone`): `SQLITE_BUSY` treo vì thiếu `ROLLBACK` trong `catch` — updated: 2026-12-22
+- [playbook, database, sqlite, tdd] wiki/playbooks/node-sqlite-tdd-setup.md — Quy trình khởi tạo SQLite + PRAGMA + ROLLBACK + test TDD (verified, 2 lần) — updated: 2026-12-22
 - [database, performance, sqlite] wiki/tech/sqlite-wal.md — Bật chế độ WAL cho SQLite để đọc đồng thời khi có thao tác ghi — updated: 2026-12-20
 - [bug, database] wiki/_bug-index.md — Symptom Index (Tầng 1) tra cứu nhanh theo triệu chứng và domain — updated: 2026-12-22
 - [bug, database] wiki/_bug-context-map.md — Context Map (Tầng 3) phân biệt các bug trông giống nhau — updated: 2026-12-22

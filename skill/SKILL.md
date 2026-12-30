@@ -16,6 +16,7 @@ Bản gốc skill nằm tại `.agent/rules.md` trong vault. **Agent tự độn
 - **Cài đặt:** mặc định global (`~/.gemini/config/skills/oeb/`), hỗ trợ project-level (`<repo>/.agents/skills/oeb/`).
 - **3 tầng gợi nhớ lỗi:** **Tầng 1 — Nhớ lỗi** (`_bug-index.md`) → **Tầng 2 — Nhớ cách sửa** (`wiki/bugs/<slug>.md`) → **Tầng 3 — Nhớ ngữ cảnh** (`_bug-context-map.md`: `fix_works_when`, `fix_fails_when`, `similar_but_different`).
 - **Project Gate:** trước khi tạo project mới, kiểm tra `state.json.current_project`, `projects/`, `INDEX.md`; chỉ tạo mới khi chắc chắn chưa tồn tại.
+- **Playbooks tự động (có xác minh):** với task lặp lại đã `verify` pass & không lỗi/loop, được tự ghi thẳng `wiki/playbooks/<slug>.md` + thông báo 1 dòng `[OEB] 📌` (xem `.agent/references/playbooks.md`).
 - **Hiện diện rõ ràng trong lúc làm việc:** ở mỗi phiên kỹ thuật/dự án/debug, chủ động nêu ngắn gọn trạng thái **`[OEB]`** (1–2 dòng: đã tra cứu gì trong `INDEX.md` / `_bug-index.md`, có mục `pending/` nào chờ duyệt không, và cuối phiên có đề xuất `📝` gì ghi vào Second Brain không) để người dùng luôn thấy Second Brain đang học và cập nhật liên tục.
 
 ## 1. 16 Anti-Hallucination Rules (bất khả xâm phạm)
@@ -50,7 +51,7 @@ Bản gốc skill nằm tại `.agent/rules.md` trong vault. **Agent tự độn
 | 5 | Nếu có mục `pending` → **HỎI USER duyệt (STOP chờ trả lời)**. | — | User kiểm soát tri thức vào `wiki/`. |
 | 6 | Đọc `wiki/_bug-index.md` nếu task có domain liên quan. | ≤200 | Kích hoạt Tầng 1 trước khi thiết kế/code. |
 | 7 | Khi gặp lỗi → chạy **Recall Engine (Lớp 1 → 2 → 3)** (`.agent/references/bug-recall-3tier.md`). | ≤300 | Tái sử dụng đúng ngữ cảnh, tránh fix sai. |
-| 8 | Grep `wiki/` và `projects/` theo tag trong `## Tags` nếu cần. | ≤200 | Thu hẹp ứng viên trước khi mở file. |
+| 8 | Grep `wiki/` và `projects/` theo tag trong `## Tags` (gồm tag `playbook` nếu là task lặp lại — kiểm tra `works_when` & `status`). | ≤200 | Tái dùng quy trình đã kiểm chứng, không đi tìm lại. |
 | 9 | Chỉ mở file cụ thể khi `INDEX.md` / `raw/_manifest.md` trỏ tới (tối đa 2–3 file). | ≤300/file | Bảo vệ ngân sách token. |
 | 10 | Ghi **Brainstorm block** vào `journal.md` (kèm Proactive Recall + Loop Prevention). | ~150 | Cắt sai lệch trước khi code. |
 | 11 | **Grilling session** nếu yêu cầu chưa rõ (Matt Pocock). | — | Làm rõ ràng buộc và biên nghiệp vụ. |
@@ -60,7 +61,7 @@ Bản gốc skill nằm tại `.agent/rules.md` trong vault. **Agent tự độn
 | 15 | Nếu làm UI → tra catalog `ui-ux-pro-max`, không đoán màu/font/UX. | — | Giữ nhất quán thẩm mỹ và tương phản. |
 | 16 | Test + xác minh thực tế trước khi tuyên bố xong. | ngoài | Chặn "xong ảo". |
 | 17 | Chạy **Application Checklist 22 mục** (`.agent/references/self-correction-checklist.md`). | — | Đảm bảo không sót bước kiểm tra hay cổng project. |
-| 18 | Ghi `journal.md` + append ứng viên (đã chốt/ngay khi phát hiện) vào `.agent/pending/*.jsonl`. | ~200 | Lưu bằng chứng khi ngữ cảnh còn mới. |
+| 18 | Ghi `journal.md`, tự lưu/cập nhật `wiki/playbooks/` nếu task đạt chuẩn verified (thông báo 1 dòng `[OEB] 📌`) và append ứng viên khác vào `.agent/pending/*.jsonl`. | ~200 | Tích lũy cách làm đúng và bằng chứng khi còn mới. |
 | 19 | **Hỏi user cuối phiên** về các đề xuất ghi vào brain theo format `📝` (`.agent/references/pending-queue.md`). | — | Trao quyền lọc đề xuất ngay cuối phiên. |
 | 20 | Cập nhật `INDEX.md` + `MAP.md` + `.agent/state.json` (tăng `sessions_count`, dọn `read_set: []`, kiểm tra bảo trì mỗi 5 phiên). | ~150 | Đồng bộ bản đồ và kết thúc phiên gọn. |
 
@@ -75,7 +76,7 @@ Bản gốc skill nằm tại `.agent/rules.md` trong vault. **Agent tự độn
 6. Bịa API, tên file, đường dẫn — *Vì sao:* sinh code lỗi và làm bẩn tri thức.
 7. Code trước khi brainstorm — *Vì sao:* chọn sai kiến trúc, vi phạm YAGNI.
 8. Ghi đè file khi hash không khớp — *Vì sao:* mất chỉnh sửa song song của user.
-9. Tự ghi vào `wiki/` từ `pending/` không có user duyệt — *Vì sao:* phá ranh giới kiểm soát.
+9. Tự ghi vào `wiki/` từ `pending/` không có user duyệt *(ngoại lệ duy nhất: `wiki/playbooks/` đã verify pass & thoát loop)* — *Vì sao:* giữ ranh giới kiểm soát tri thức.
 10. Xóa dòng trong `pending/*.jsonl` — *Vì sao:* mất vết kiểm toán append-only.
 11. Ghi đè mục đã `approved`/`rejected` — *Vì sao:* quyết định của user là bất biến.
 12. Áp fix cũ không kiểm tra Context (Tầng 3) — *Vì sao:* dễ sửa sai context và tự tin sai.
@@ -108,14 +109,15 @@ Bản gốc skill nằm tại `.agent/rules.md` trong vault. **Agent tự độn
 - **Format dòng `INDEX.md`:** `- [tag1, tag2] <relative-path> — <1 câu mô tả> — updated: YYYY-MM-DD` (≤300 dòng; dùng tag trong `## Tags`).
 - **Phạm vi đọc:** `INDEX.md` (gồm sub-index) **∪** `raw/_manifest.md` **∪** `.agent/pending/_index.md` **∪** `wiki/_bug-index.md` **∪** `wiki/_bug-context-map.md` **∪** `.agent/sessions/` (chỉ file mới nhất).
 - **Tách quyền sở hữu (chống xung đột hash):**
-  - **Hook CHỈ ghi:** `.agent/hook-log.md`, `.agent/hook-state.json`, `.agent/pending/_index.md`, `.agent/sessions/*.md`.
-  - **Agent ghi:** `.agent/log.md`, `.agent/state.json`, `.agent/pending/*.jsonl` (append-only), `INDEX.md`, `MAP.md`, `wiki/`, `projects/`, `raw/_manifest.md`.
+  - **Hook CHỈ ghi:** `ACTIVITY.md`, `.agent/hook-log.md`, `.agent/hook-state.json`, `.agent/pending/_index.md`, `.agent/sessions/*.md`.
+  - **Agent ghi:** `.agent/log.md`, `.agent/state.json`, `.agent/task-seen.json`, `.agent/pending/*.jsonl` (append-only), `INDEX.md`, `MAP.md`, `wiki/`, `projects/`, `raw/_manifest.md`.
 - **An toàn ghi:** lưu `{path, sha256, mtime, size}` vào `read_set`; so `mtime+size` trước, khác thì kiểm SHA-256 shell hoặc fallback đọc lại so nguyên văn; xung đột → từ chối, ghi `CONFLICT` vào `.agent/log.md`, đọc lại, thử lại tối đa 2 lần rồi hỏi user.
 
 ## 5. Tài liệu tham chiếu (chỉ mở khi cần)
 
 | Khi nào | Đọc file |
 | :--- | :--- |
+| Tự lưu/tra cứu playbook task lặp lại & xác minh với Loop Detection | `.agent/references/playbooks.md` |
 | Kiểm tra project cũ, trigger tạo project mới (5 file) | `.agent/references/project-lifecycle.md` |
 | Gặp lỗi khó, chạy Recall Engine 3 lớp, chưng cất `wiki/bugs/` | `.agent/references/bug-recall-3tier.md` |
 | Trước khi thử fix, nghi loop, Phase Reset, Pause | `.agent/references/loop-detection.md` |

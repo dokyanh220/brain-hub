@@ -39,14 +39,47 @@ function resolveVaultPath() {
   return path.resolve(__dirname, '..', '..');
 }
 
-function extractEditedPath(input) {
-  const args =
-    (input && input.toolCall && input.toolCall.args) ||
-    (input && input.tool_input) ||
-    {};
-  const candidates = [args.Path, args.path, args.TargetFile, args.file_path, args.filePath];
+function appendActivity(vaultPath, line) {
+  // ponytail: append-only at vault root so Obsidian displays it (hidden .agent/ is invisible in sidebar)
+  const actPath = path.join(vaultPath, 'ACTIVITY.md');
+  const now = new Date();
+  const dateHdr = `## ${now.toISOString().slice(0, 10)}`;
+  const timeStr = now.toTimeString().slice(0, 8);
+  let text = fs.existsSync(actPath)
+    ? fs.readFileSync(actPath, 'utf8')
+    : '# OEB Activity Log\n\n> Tự động ghi bởi hook (chỉ đọc với agent). Theo dõi AI gọi OEB và thao tác ghi chú.\n';
+  if (!text.includes(dateHdr)) {
+    text = `${text.trimEnd()}\n\n${dateHdr}\n`;
+  }
+  fs.writeFileSync(actPath, `${text.trimEnd()}\n- \`${timeStr}\` ${line}\n`, 'utf8');
+}
+
+function extractEvent(input) {
+  const toolName = (input && input.toolCall && input.toolCall.name) || (input && input.tool_name) || 'edit';
+  const rawArgs = (input && input.toolCall && input.toolCall.args) || (input && input.tool_input) || {};
+
+  // MCP obsidian-vault tool calls (Antigravity call_mcp_tool)
+  if (toolName === 'call_mcp_tool') {
+    if (rawArgs.ServerName && rawArgs.ServerName !== 'obsidian-vault') return null;
+    const mcpTool = String(rawArgs.ToolName || '');
+    const mArgs = rawArgs.Arguments || {};
+    const p = mArgs.path || mArgs.source || mArgs.destination || (Array.isArray(mArgs.paths) ? mArgs.paths[0] : null);
+    if (!p || typeof p !== 'string') return null;
+    let action = 'EDIT';
+    if (/^read_/i.test(mcpTool)) action = 'READ';
+    else if (/^(write_|append_|create_)/i.test(mcpTool)) action = 'WRITE';
+    else if (/^(move_|copy_)/i.test(mcpTool)) action = 'MOVE';
+    else if (/^delete_/i.test(mcpTool)) action = 'DELETE';
+    const extra = mArgs.destination && mArgs.source ? ` → \`${mArgs.destination}\`` : '';
+    return { targetPath: p.trim(), action, toolLabel: `mcp:${mcpTool}`, isWrite: action !== 'READ', extra };
+  }
+
+  const candidates = [rawArgs.Path, rawArgs.path, rawArgs.TargetFile, rawArgs.file_path, rawArgs.filePath];
   for (const c of candidates) {
-    if (typeof c === 'string' && c.trim()) return c.trim();
+    if (typeof c === 'string' && c.trim()) {
+      const action = /write/i.test(toolName) ? 'WRITE' : 'EDIT';
+      return { targetPath: c.trim(), action, toolLabel: toolName, isWrite: true, extra: '' };
+    }
   }
   return null;
 }
@@ -78,17 +111,21 @@ function readJsonSafe(filePath, fallback) {
 function main() {
   const input = readStdinJson();
   const vaultPath = resolveVaultPath();
-  const editedRaw = extractEditedPath(input);
+  const ev = extractEvent(input);
 
-  if (!editedRaw || !fs.existsSync(path.join(vaultPath, '.agent'))) {
+  if (!ev || !fs.existsSync(path.join(vaultPath, '.agent'))) {
     process.stdout.write(JSON.stringify({}));
     return;
   }
 
-  const baseCwd = typeof input.cwd === 'string' && input.cwd ? input.cwd : process.cwd();
-  const absEdited = path.isAbsolute(editedRaw)
-    ? path.resolve(editedRaw)
-    : path.resolve(baseCwd, editedRaw);
+  const baseDir = ev.toolLabel.startsWith('mcp:')
+    ? vaultPath
+    : typeof input.cwd === 'string' && input.cwd
+      ? input.cwd
+      : process.cwd();
+  const absEdited = path.isAbsolute(ev.targetPath)
+    ? path.resolve(ev.targetPath)
+    : path.resolve(baseDir, ev.targetPath);
 
   const rel = path.relative(vaultPath, absEdited).replace(/\\/g, '/');
   if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
@@ -98,6 +135,7 @@ function main() {
 
   // Bỏ qua file do chính hook sở hữu để tránh vòng lặp log
   if (
+    rel === 'ACTIVITY.md' ||
     rel === '.agent/hook-log.md' ||
     rel === '.agent/hook-state.json' ||
     rel === '.agent/pending/_index.md' ||
@@ -108,8 +146,14 @@ function main() {
   }
 
   const ts = new Date().toISOString();
-  const toolName = (input.toolCall && input.toolCall.name) || input.tool_name || 'edit';
-  appendHookLog(vaultPath, `- ${ts} EDIT (${toolName}) ${rel}`);
+  appendActivity(vaultPath, `**${ev.action}** (${ev.toolLabel}) \`${rel}\`${ev.extra}`);
+
+  if (!ev.isWrite) {
+    process.stdout.write(JSON.stringify({}));
+    return;
+  }
+
+  appendHookLog(vaultPath, `- ${ts} ${ev.action} (${ev.toolLabel}) ${rel}`);
 
   const hookStatePath = path.join(vaultPath, '.agent', 'hook-state.json');
   const hookState = readJsonSafe(hookStatePath, {

@@ -281,6 +281,27 @@ function main() {
     'Đọc INDEX.md, .agent/state.json, .agent/pending/_index.md, session mới nhất và .agent/rules.md đầu phiên.',
   );
 
+  try {
+    const actPath = path.join(vaultPath, 'ACTIVITY.md');
+    const now = new Date();
+    const dateHdr = `## ${now.toISOString().slice(0, 10)}`;
+    const timeStr = now.toTimeString().slice(0, 8);
+    const ws = Array.isArray(input.workspacePaths) && input.workspacePaths[0]
+      ? path.basename(input.workspacePaths[0])
+      : path.basename(input.cwd || process.cwd());
+    let text = fs.existsSync(actPath)
+      ? fs.readFileSync(actPath, 'utf8')
+      : '# OEB Activity Log\n\n> Tự động ghi bởi hook (chỉ đọc với agent). Theo dõi AI gọi OEB và thao tác ghi chú.\n';
+    if (!text.includes(dateHdr)) text = `${text.trimEnd()}\n\n${dateHdr}\n`;
+    fs.writeFileSync(
+      actPath,
+      `${text.trimEnd()}\n- \`${timeStr}\` **SESSION_START** · ws=\`${ws}\` · pending=${pendingCounts.pending}\n`,
+      'utf8',
+    );
+  } catch {
+    // ignore
+  }
+
   process.stdout.write(JSON.stringify(formatOutput(input, parts.join(' | '))));
 }
 

@@ -1,0 +1,24 @@
+# Changelog — OEB (`@dokyanh/brain-hub`)
+
+Lịch sử phát triển và thay đổi của skill/CLI OEB (xem thêm `git log`).
+
+## [2.2.0] - 2026-12-30
+- Thêm **Playbooks tự động có xác minh** (`wiki/playbooks/`, `skill/references/playbooks.md`, `templates/playbook.md`, `.agent/task-seen.json`): tự nhận biết task lặp lại, auto-save khi `verify` pass & thoát loop, thông báo 1 dòng `[OEB] 📌`, tự hạ trạng thái `needs-review`/`broken` khi chạy lại gặp lỗi hoặc dính Loop Detection.
+
+## [2.1.1] - 2026-12-29
+- Thêm `ACTIVITY.md` ở gốc vault do 3 hook (`on_session_start`, `on_edit`, `on_stop`) tự động ghi (hiển thị trên Obsidian, không xung đột hash với agent).
+- Mở rộng `PostToolUse` matcher bắt thêm `call_mcp_tool` cho MCP `obsidian-vault` (`READ`, `WRITE`, `EDIT`, `MOVE`, `DELETE`).
+- Thêm global always-on rule `~/.gemini/config/GEMINI.md` khi chạy `brain-hub init --global`.
+
+## [2.1.0] - 2026-12-22
+- Thêm **Project Check/Create Gate** (`skill/references/project-lifecycle.md`), quy trình 20 bước, Application Checklist 22 mục, 16 Anti-Hallucination Rules.
+- Thêm hỏi user cuối phiên (`📝 Phiên này có N đề xuất ghi vào brain:`) + duyệt đầu phiên sau.
+- Hook `on_stop.js` & `on_session_start.js` tự kiểm tra thiếu thư mục `current_project` và nghi trùng slug.
+
+## [2.0.0] - 2026-12-22
+- Thêm 3 tầng gợi nhớ lỗi (`_bug-index.md`, `wiki/bugs/`, `_bug-context-map.md`), Hard Bug Protocol 5 giai đoạn, Recall Engine 3 lớp.
+- Thêm Loop Detection 3 lớp + **Phase Reset** + khôi phục `paused` xuyên phiên qua `.agent/sessions/`.
+- Thêm Self-Correction 4 loại, 7 file `.agent/pending/*.jsonl`, CLI `@dokyanh/brain-hub` và 3 hook Node.js.
+
+## [1.0.0] - 2026-12-22
+- Khởi tạo gói skill Obsidian Second Brain đầu tiên, templates, hướng dẫn sử dụng và ví dụ `url-shortener`.

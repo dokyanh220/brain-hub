@@ -1,6 +1,6 @@
 {
   "name": "@dokyanh/brain-hub",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "OEB (Obsidian Experience Brain) v2 — CLI, skill 3 tầng gợi nhớ lỗi, Loop Detection xuyên phiên, Self-Correction, templates và hooks cho AI Agent.",
   "type": "module",
   "author": "dokyanh",
