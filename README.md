@@ -12,6 +12,10 @@
   Tác giả: <strong>dokyanh</strong> · 0 dependency nặng · Không cần Python · Không cần Vector DB giai đoạn 1
 </p>
 
+<p align="center">
+  🔗 Trang sản phẩm trên Agensi.io: <a href="https://www.agensi.io/skills/obsidian-experience-brain"><strong>Obsidian Experience Brain: AI Agent Skill | Agensi</strong></a>
+</p>
+
 ---
 
 ## Mục lục
@@ -128,6 +132,23 @@ npm install -g @dokyanh/brain-hub
 | **Global cho Antigravity (mặc định, khuyên dùng)** | `brain-hub install-skill` | Cài vào `~/.gemini/config/skills/oeb/` (tự gỡ bản cũ `obsidian-second-brain`). Mọi workspace đều thấy skill `oeb`. |
 | **Cấp dự án (commit kèm repo cho team)** | `brain-hub install-skill --dir <repo>/.agents/skills/oeb` | Khi muốn teammate clone repo về là có sẵn skill `oeb` trong dự án. |
 | **Tùy chỉnh đường dẫn bất kỳ** | `brain-hub install-skill --dir /duong-dan/tuy-chinh` | Dùng cho client/IDE khác. |
+
+### 4.3. Cài đặt & sử dụng từ [Agensi.io](https://www.agensi.io/skills/obsidian-experience-brain)
+
+**[Obsidian Experience Brain: AI Agent Skill | Agensi](https://www.agensi.io/skills/obsidian-experience-brain)** là trang phân phối chính thức của skill trên chợ **Agensi.io** (nền tảng phát hành và chia sẻ AI agent skill chuẩn `SKILL.md` & MCP).
+
+Có 2 cách sử dụng skill từ Agensi.io:
+
+1. **Kết nối qua Agensi MCP Connector (tiện nhất cho Claude / client hỗ trợ MCP từ xa):**
+   - Mở trang skill trên Agensi.io: https://www.agensi.io/skills/obsidian-experience-brain
+   - Đăng nhập / chọn lấy skill và làm theo hướng dẫn kết nối MCP của client bạn đang dùng.
+   - Với client hỗ trợ Custom MCP Connector (ví dụ Claude), thêm endpoint MCP của Agensi: `https://mcp.agensi.io/mcp/auth` và xác thực tài khoản Agensi.
+2. **Tải gói `SKILL.md` và cài thủ công vào Agent:**
+   - Tải gói skill từ trang [Obsidian Experience Brain trên Agensi.io](https://www.agensi.io/skills/obsidian-experience-brain) (gồm `SKILL.md` và các thư mục tham chiếu đi kèm).
+   - Đặt thư mục `oeb/` vào thư mục skills của AI Agent bạn dùng:
+     - **Antigravity (global):** `~/.gemini/config/skills/oeb/`
+     - **Cấp dự án (chia sẻ cho team):** `<repo>/.agents/skills/oeb/`
+   - Khi mở cuộc chat mới, agent sẽ tự nhận diện `SKILL.md`; bạn có thể gọi trực tiếp bằng tên skill hoặc dùng kèm CLI `brain-hub` (§5–§6) để có thêm `oeb-mcp` 5 tool và hooks tự động.
 
 ---
 
