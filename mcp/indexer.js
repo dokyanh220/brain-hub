@@ -477,6 +477,7 @@ export class OebIndex {
         score: Number((matchScore + expWeight).toFixed(2)),
         match_score: Number(matchScore.toFixed(2)),
         status: effStatus,
+        severity: n.meta.severity || null,
         loop_prone: Boolean(n.meta.loop_prone),
         success_count: baseSuccess,
         fail_count: baseFail,

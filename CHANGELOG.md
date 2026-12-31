@@ -2,6 +2,12 @@
 
 Lịch sử phát triển và thay đổi của skill/CLI OEB (xem thêm `git log`).
 
+## [2.4.0] - 2026-12-31
+- Nâng cấp `mcp/oeb-mcp.js` thành **Layered Brain Router** (vẫn 1 server, 5 tool, 0 dependency mới): tự phát hiện `<repo>/.brain/` (hoặc `.oeb-project/`) qua `cwd`, hỗ trợ `teamVaults` tùy chọn trong `~/.oeb/config.json`, ưu tiên **`project > team > global`**.
+- Tiền tố `note_id` rõ tầng (`project:`, `team:<name>:`, `global:`), tổng `recall` giữ nguyên top-3 (≤ 600 token), phát sinh `override_warning` khi Project ghi đè rule `high`/`loop_prone` của Global.
+- Chống nhiễm chéo tri thức: bắt buộc chỉ định `target: "project" | "global"` trong `capture_draft` khi repo có `.brain/`.
+- Thêm lệnh CLI `brain-hub init-project [repoPath]` tạo `<repo>/.brain/` siêu gọn (không cần `.obsidian/`).
+
 ## [2.3.0] - 2026-12-31
 - Thêm Local Slim MCP Server `mcp/oeb-mcp.js` + `mcp/indexer.js` (**0 dependency mới**, `node:sqlite` FTS5 + JSON-RPC 2.0 stdio thuần) với 5 tool: `recall`, `inspect_detail`, `capture_draft`, `reinforce`, `sync_status`.
 - Thêm **Associative Recall Engine** (`cues` song ngữ Việt+Anh, Spreading Activation theo trọng số kinh nghiệm, Confidence Gate `HIGH`/`AMBIGUOUS`/`MISS`), bộ lọc chặn secret/IP nội bộ, và tự sinh `INDEX.md` cục bộ.

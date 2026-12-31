@@ -234,7 +234,102 @@ try {
   assert.equal(unlocked.decision, 'allow', 'Phải mở khóa sau khi đã gọi oeb-mcp/recall');
   console.log('✅ Test 6 PASS: OEB Hard Gate (deny → [no-oeb] bypass → recall unlock → allow)');
 
-  console.log('\n🎉 ALL 6 OEB v2.3 AUTOMATED TESTS PASSED!');
+  // 7. Layered Brain Router (project > global, override_warning, prefixed note_id, capture_draft target guard)
+  const tempRepo = mkTemp('oeb-proj-');
+  cleanupDirs.push(tempRepo);
+  const initProj = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'brain-hub.js'), 'init-project', tempRepo], {
+    encoding: 'utf8',
+    timeout: 5000,
+  });
+  assert.equal(initProj.status, 0, `init-project failed: ${initProj.stderr}`);
+  const projDecision = path.join(tempRepo, '.brain', 'wiki', 'decisions', 'no-wal-on-nfs.md');
+  fs.writeFileSync(
+    projDecision,
+    [
+      '---',
+      'tags: [database, sqlite, decision]',
+      'cues: ["SQLITE_BUSY", "WAL", "NFS"]',
+      'status: verified',
+      'updated: "2026-12-31"',
+      '---',
+      '',
+      '# Cấm WAL trên NFS cho dự án này',
+      '',
+      '## Root cause',
+      'Repo chạy trên ổ mạng NFS nên cấm dùng WAL, dùng DELETE journal mode.',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+
+  const hl = createOebHandlers(v1);
+  const layeredRecall = hl.handleTool('recall', {
+    topic: 'SQLITE_BUSY WAL',
+    error_signature: 'SQLITE_BUSY',
+    cwd: tempRepo,
+  });
+  assert.ok(layeredRecall.results.length >= 2 && layeredRecall.results.length <= 3, 'Phải gộp top-3');
+  assert.ok(
+    layeredRecall.results[0].note_id.startsWith('project:'),
+    `Kết quả #1 phải thuộc project:, nhận được ${layeredRecall.results[0].note_id}`,
+  );
+  assert.ok(
+    layeredRecall.results.some((r) => r.note_id.startsWith('global:')),
+    'Phải có kèm kết quả global:',
+  );
+  assert.ok(layeredRecall.override_warning, 'Phải phát sinh override_warning khi ghi đè rule high/loop_prone của Global');
+
+  const projDetail = hl.handleTool('inspect_detail', {
+    note_id: 'project:wiki/decisions/no-wal-on-nfs.md',
+    cwd: tempRepo,
+  });
+  assert.ok(projDetail.content.includes('DELETE journal mode'), 'inspect_detail phải đọc đúng Project Brain');
+
+  const missingTarget = hl.handleTool('capture_draft', {
+    kind: 'lesson',
+    title: 'Missing target test',
+    body: 'Body text',
+    cwd: tempRepo,
+  });
+  assert.equal(missingTarget.blocked, true, 'Phải chặn capture_draft thiếu target khi repo có .brain/');
+
+  const draftProj = hl.handleTool('capture_draft', {
+    kind: 'decision',
+    title: 'Project only hack',
+    body: 'Chi dung trong repo nay',
+    cwd: tempRepo,
+    target: 'project',
+  });
+  assert.equal(draftProj.ok, true);
+  assert.equal(draftProj.layer, 'project');
+  assert.ok(fs.existsSync(path.join(tempRepo, '.brain', draftProj.draft_path)));
+
+  const draftGlob = hl.handleTool('capture_draft', {
+    kind: 'lesson',
+    title: 'Global reusable lesson',
+    body: 'Dung chung nhieu du an',
+    cwd: tempRepo,
+    target: 'global',
+  });
+  assert.equal(draftGlob.ok, true);
+  assert.equal(draftGlob.layer, 'global');
+  assert.ok(fs.existsSync(path.join(v1, draftGlob.draft_path)));
+
+  const reinfProj = hl.handleTool('reinforce', {
+    note_id: 'project:wiki/decisions/no-wal-on-nfs.md',
+    outcome: 'worked',
+    cwd: tempRepo,
+  });
+  assert.equal(reinfProj.ok, true);
+  assert.equal(reinfProj.layer, 'project');
+  assert.ok(fs.existsSync(path.join(tempRepo, '.brain', reinfProj.signal_path)));
+
+  const statusLayered = hl.handleTool('sync_status', { cwd: tempRepo });
+  assert.ok(Array.isArray(statusLayered.layers) && statusLayered.layers.length >= 2);
+  hl.closeAll();
+  console.log('✅ Test 7 PASS: Layered Brain (project > global, override_warning, prefixed IDs, target guard)');
+
+  console.log('\n🎉 ALL 7 OEB v2.4 AUTOMATED TESTS PASSED!');
 } finally {
   for (const d of cleanupDirs) {
     try {

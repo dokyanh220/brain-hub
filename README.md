@@ -2,7 +2,7 @@
   <img src="./assets/logo.webp" alt="OEB brain-hub logo" width="180" />
 </p>
 
-<h1 align="center">OEB — Obsidian Experience Brain (v2.3.0)</h1>
+<h1 align="center">OEB — Obsidian Experience Brain (v2.4.0)</h1>
 
 <p align="center">
   <strong>@dokyanh/brain-hub</strong> — CLI, skill, templates và hooks vận hành <strong>Second Brain</strong> cá nhân trên <strong>Obsidian</strong> cho AI Agent (Antigravity, Claude Code, Cursor, Codex…).
@@ -14,10 +14,11 @@
 
 ---
 
-## 1. Các chức năng đã hoàn thiện (v2.3.0)
+## 1. Các chức năng đã hoàn thiện (v2.4.0)
 
 | Nhóm chức năng | Đã làm được gì? |
 | :--- | :--- |
+| **Layered Brain Router (`project > team? > global`)** | 1 server `oeb-mcp` duy nhất (5 tool) tự phát hiện `<repo>/.brain/` qua `cwd`, tổng `recall` giữ top-3 (≤ 600 token), phát sinh `override_warning` khi ghi đè rule `high`/`loop_prone` của Global, bắt buộc chọn rõ `target` khi `capture_draft`. |
 | **Local Slim MCP 5 tool (`oeb-mcp.js`)** | Thay thế `@modelcontextprotocol/server-filesystem` (~14 tool) bằng 5 tool (`recall`, `inspect_detail`, `capture_draft`, `reinforce`, `sync_status`) dùng `node:sqlite` FTS5 (0 dependency mới) + **Associative Recall** (`cues` song ngữ, Spreading Activation, Confidence Gate `HIGH`/`AMBIGUOUS`/`MISS`). |
 | **Đồng bộ 2 máy không Git conflict** | Chế độ `--multi-machine` cho Windows nhà ↔ Debian công ty (no-sudo): 1 file/draft (`raw/drafts/`), 1 file/signal (`raw/signals/`), `.gitignore` tách Sync vs Local, tự sinh `INDEX.md` cục bộ, chặn secret/IP nội bộ trước khi ghi. |
 | **3 tầng gợi nhớ lỗi** | **Tầng 1 — Nhớ lỗi** (`wiki/_bug-index.md`) → **Tầng 2 — Nhớ cách sửa** (`wiki/bugs/`) → **Tầng 3 — Nhớ ngữ cảnh** (`wiki/_bug-context-map.md`: `fix_works_when`, `fix_fails_when`, `similar_but_different`). |
@@ -49,7 +50,7 @@
 git clone https://github.com/dokyanh220/brain-hub.git
 cd brain-hub
 npm install && npm link
-brain-hub --version   # 2.3.0
+brain-hub --version   # 2.4.0
 
 # 2. Mở Obsidian → Create new vault (để sinh .obsidian/)
 
@@ -71,7 +72,8 @@ Sau đó cấu hình `@modelcontextprotocol/server-filesystem` trỏ duy nhất 
 
 | Lệnh | Tác dụng |
 | :--- | :--- |
-| `brain-hub --version` | Xem phiên bản (`2.3.0`). |
+| `brain-hub --version` | Xem phiên bản (`2.4.0`). |
+| `brain-hub init-project [repoPath]` | Khởi tạo Project Brain siêu gọn (`<repo>/.brain/`) không cần `.obsidian/`. |
 | `brain-hub init --vault <path>` | Khởi tạo cấu trúc OEB trong vault đã có `.obsidian/` (không ghi đè dữ liệu cũ). |
 | `brain-hub init --vault <path> --global --multi-machine` | Kèm merge `~/.gemini/config/hooks.json`, ghi `~/.gemini/config/GEMINI.md`, ghi vault `.gitignore` và thay MCP bằng `oeb-mcp` (5 tool). |
 | `brain-hub mcp [--vault <path>]` | Khởi chạy Local Slim MCP Server (stdio JSON-RPC 2.0). |

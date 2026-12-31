@@ -161,4 +161,33 @@ program
     }
   });
 
+program
+  .command('init-project [repoPath]')
+  .description('Khởi tạo Project Brain siêu gọn (<repo>/.brain/) không cần .obsidian/')
+  .action((repoPath) => {
+    try {
+      const targetRepo = path.resolve(repoPath || process.cwd());
+      const brainDir = path.join(targetRepo, '.brain');
+      const dirs = [
+        'wiki/bugs',
+        'wiki/decisions',
+        'wiki/patterns',
+        'raw/drafts',
+        'raw/signals',
+      ];
+      for (const d of dirs) {
+        fs.mkdirSync(path.join(brainDir, d), { recursive: true });
+      }
+      const giPath = path.join(brainDir, '.gitignore');
+      if (!fs.existsSync(giPath)) {
+        fs.writeFileSync(giPath, '.agent/cache.sqlite\nINDEX.md\n', 'utf8');
+      }
+      console.log(`✅ Đã khởi tạo Project Brain tại: ${brainDir}`);
+      console.log('   oeb-mcp sẽ tự phát hiện khi agent truyền `cwd` thuộc repo này (ưu tiên project > global).');
+    } catch (err) {
+      console.error(`❌ Lỗi: ${err.message}`);
+      process.exit(1);
+    }
+  });
+
 program.parse();

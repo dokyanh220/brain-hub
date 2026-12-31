@@ -1,7 +1,7 @@
 {
   "name": "@dokyanh/brain-hub",
-  "version": "2.3.0",
-  "description": "OEB (Obsidian Experience Brain) v2.3 — CLI, Local Slim MCP 5 tool (node:sqlite FTS5 + Associative Recall), đồng bộ 2 máy không Git conflict, 3 tầng gợi nhớ lỗi, Loop Detection + Phase Reset, Playbooks tự động.",
+  "version": "2.4.0",
+  "description": "OEB (Obsidian Experience Brain) v2.4 — Layered Brain Router (project > team? > global), Local Slim MCP 5 tool (node:sqlite FTS5 + Associative Recall), Hard Gate PreToolUse, đồng bộ 2 máy không Git conflict.",
   "type": "module",
   "author": "dokyanh",
   "license": "MIT",
