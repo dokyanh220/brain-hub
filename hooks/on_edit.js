@@ -58,8 +58,17 @@ function extractEvent(input) {
   const toolName = (input && input.toolCall && input.toolCall.name) || (input && input.tool_name) || 'edit';
   const rawArgs = (input && input.toolCall && input.toolCall.args) || (input && input.tool_input) || {};
 
-  // MCP obsidian-vault tool calls (Antigravity call_mcp_tool)
+  // MCP oeb-mcp (v2.3) & obsidian-vault (v2.2) tool calls
   if (toolName === 'call_mcp_tool') {
+    if (rawArgs.ServerName === 'oeb-mcp') {
+      const mcpTool = String(rawArgs.ToolName || '');
+      const mArgs = rawArgs.Arguments || {};
+      return {
+        isOebMcp: true,
+        mcpTool,
+        label: mArgs.topic || mArgs.note_id || mArgs.title || mArgs.error_signature || '',
+      };
+    }
     if (rawArgs.ServerName && rawArgs.ServerName !== 'obsidian-vault') return null;
     const mcpTool = String(rawArgs.ToolName || '');
     const mArgs = rawArgs.Arguments || {};
@@ -114,6 +123,40 @@ function main() {
   const ev = extractEvent(input);
 
   if (!ev || !fs.existsSync(path.join(vaultPath, '.agent'))) {
+    process.stdout.write(JSON.stringify({}));
+    return;
+  }
+
+  // Xử lý oeb-mcp: ghi ACTIVITY.md và mở khóa Hard Gate khi tool là `recall`
+  if (ev.isOebMcp) {
+    const actionMap = {
+      recall: 'RECALL',
+      inspect_detail: 'INSPECT',
+      capture_draft: 'CAPTURE',
+      reinforce: 'REINFORCE',
+      sync_status: 'SYNC',
+    };
+    const act = actionMap[ev.mcpTool] || ev.mcpTool.toUpperCase();
+    const detail = ev.label ? ` \`${String(ev.label).slice(0, 80)}\`` : '';
+    appendActivity(vaultPath, `**${act}** (oeb-mcp:${ev.mcpTool})${detail}`);
+
+    if (ev.mcpTool === 'recall' && typeof input.conversationId === 'string' && input.conversationId.trim()) {
+      const convId = input.conversationId.trim();
+      const hookStatePath = path.join(vaultPath, '.agent', 'hook-state.json');
+      const hs = readJsonSafe(hookStatePath, {
+        index_stale: false,
+        stale_files: [],
+        recent_edited_files: {},
+        recovered_bug: null,
+        project_warnings: [],
+        recalled_conversations: [],
+      });
+      const list = Array.isArray(hs.recalled_conversations) ? hs.recalled_conversations.filter((c) => c !== convId) : [];
+      list.push(convId);
+      hs.recalled_conversations = list.slice(-50);
+      hs.last_event_ts = new Date().toISOString();
+      fs.writeFileSync(hookStatePath, JSON.stringify(hs, null, 2) + '\n', 'utf8');
+    }
     process.stdout.write(JSON.stringify({}));
     return;
   }
@@ -198,6 +241,8 @@ function main() {
     stale_files: Array.from(staleSet).sort(),
     recent_edited_files: recent,
     recovered_bug: hookState.recovered_bug || null,
+    project_warnings: Array.isArray(hookState.project_warnings) ? hookState.project_warnings : [],
+    recalled_conversations: Array.isArray(hookState.recalled_conversations) ? hookState.recalled_conversations : [],
     last_event_ts: ts,
   };
   fs.writeFileSync(hookStatePath, JSON.stringify(updated, null, 2) + '\n', 'utf8');

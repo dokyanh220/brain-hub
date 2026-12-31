@@ -242,6 +242,9 @@ function main() {
         : {},
     recovered_bug: recoveredBug,
     project_warnings: projectWarnings,
+    recalled_conversations: Array.isArray(hookState && hookState.recalled_conversations)
+      ? hookState.recalled_conversations
+      : [],
     last_event_ts: new Date().toISOString(),
   };
   try {

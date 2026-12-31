@@ -1,4 +1,4 @@
-# Tự kiểm tra OEB v2.1 (`SELF-CHECK.md`)
+# Tự kiểm tra OEB v2.2 (`SELF-CHECK.md`)
 
 Ngày kiểm tra: `2026-12-22`
 
@@ -57,3 +57,9 @@ Ngày kiểm tra: `2026-12-22`
 - **16 Anti-Hallucination Rules**, **18 Cấm tuyệt đối**, **15 Bắt buộc**, **quy trình 20 bước**, **Application Checklist 22 mục**: đầy đủ tại `skill/SKILL.md`, `skill/references/project-lifecycle.md`, `skill/references/self-correction-checklist.md`.
 - **Hỏi user cuối phiên (`📝`) + duyệt đầu phiên sau:** `skill/references/pending-queue.md` §3.
 - **Hook kiểm tra project tự động (`on_stop.js` + `on_session_start.js`) & `lib/validate.js`:** kiểm tra thiếu thư mục `projects/<slug>/` và nghi trùng slug, ghi `[WARN]` vào `hook-log.md` + `project_warnings` vào `hook-state.json` (tách quyền sở hữu file, không xung đột hash).
+
+## 7. Always-On, `ACTIVITY.md` & Auto-Save Playbooks (v2.2)
+
+- **Global Always-On Rule (`GEMINI.md`):** `lib/fsutil.js` (`upsertGlobalOebRule`) + `lib/init.js` (`--global`), đánh dấu `[OEB]` gọn trong phiên.
+- **Lịch sử hoạt động `ACTIVITY.md` & `CHANGELOG.md`:** 3 hook tự ghi `SESSION_START`, `READ`/`WRITE`/`EDIT`/`MOVE`/`DELETE` (gồm cả `call_mcp_tool` cho MCP `obsidian-vault`), `SESSION_STOP`; self-check PASS.
+- **Playbooks tự động có xác minh (`wiki/playbooks/`):** `skill/references/playbooks.md`, `templates/playbook.md`, `.agent/task-seen.json`, xác minh 2 chiều với Loop Detection (`verified` / `needs-review` / `broken`), ví dụ `examples/url-shortener/wiki/playbooks/node-sqlite-tdd-setup.md`; `validate` PASS (`0` lỗi, `0` link chết).

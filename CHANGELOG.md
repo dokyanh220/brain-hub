@@ -2,6 +2,11 @@
 
 Lịch sử phát triển và thay đổi của skill/CLI OEB (xem thêm `git log`).
 
+## [2.3.0] - 2026-12-31
+- Thêm Local Slim MCP Server `mcp/oeb-mcp.js` + `mcp/indexer.js` (**0 dependency mới**, `node:sqlite` FTS5 + JSON-RPC 2.0 stdio thuần) với 5 tool: `recall`, `inspect_detail`, `capture_draft`, `reinforce`, `sync_status`.
+- Thêm **Associative Recall Engine** (`cues` song ngữ Việt+Anh, Spreading Activation theo trọng số kinh nghiệm, Confidence Gate `HIGH`/`AMBIGUOUS`/`MISS`), bộ lọc chặn secret/IP nội bộ, và tự sinh `INDEX.md` cục bộ.
+- Thêm chế độ 2 máy (`brain-hub init --multi-machine`, `brain-hub mcp`, `brain-hub drafts`): tách `.gitignore` Sync vs Local, vùng đệm 1 file/draft (`raw/drafts/`) và tín hiệu `raw/signals/` đảm bảo 0% Git merge conflict.
+
 ## [2.2.0] - 2026-12-30
 - Thêm **Playbooks tự động có xác minh** (`wiki/playbooks/`, `skill/references/playbooks.md`, `templates/playbook.md`, `.agent/task-seen.json`): tự nhận biết task lặp lại, auto-save khi `verify` pass & thoát loop, thông báo 1 dòng `[OEB] 📌`, tự hạ trạng thái `needs-review`/`broken` khi chạy lại gặp lỗi hoặc dính Loop Detection.
 

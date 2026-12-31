@@ -24,6 +24,7 @@ desktop.ini
 *.log
 *.tmp
 *.bak
+dist/
 
 # Node (phòng khi chạy thử công cụ MCP/script)
 node_modules/

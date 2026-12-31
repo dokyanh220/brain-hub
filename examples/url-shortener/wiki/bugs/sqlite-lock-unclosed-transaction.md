@@ -3,6 +3,7 @@ type: bug
 category: lesson
 source: "[[.agent/pending/bugs.jsonl]]"
 tags: [bug, database, sqlite, loop-prone]
+cues: ["SQLITE_BUSY", "database is locked", "khóa DB", "thiếu ROLLBACK", "transaction treo", "sau exception"]
 severity: "high"
 loop_prone: true
 created: "2026-12-22"

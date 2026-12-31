@@ -7,6 +7,18 @@
         "timeout": 5
       }
     ],
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"../.agent/hooks/on_pre_edit.js\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "write_file|edit_file|Write|Edit|call_mcp_tool",

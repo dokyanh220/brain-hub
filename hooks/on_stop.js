@@ -295,6 +295,9 @@ function writeSessionSummary(vaultPath) {
           : {},
       recovered_bug: (hookState && hookState.recovered_bug) || null,
       project_warnings: projectWarnings,
+      recalled_conversations: Array.isArray(hookState && hookState.recalled_conversations)
+        ? hookState.recalled_conversations
+        : [],
       last_event_ts: now.toISOString(),
     };
     fs.writeFileSync(hookStatePath, JSON.stringify(nextHookState, null, 2) + '\n', 'utf8');

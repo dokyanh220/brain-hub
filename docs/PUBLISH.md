@@ -8,7 +8,7 @@
   npm pack --dry-run
   ```
   Đảm bảo chỉ gồm `bin/`, `lib/`, `skill/`, `hooks/`, `templates/`, `docs/`, `assets/`, `README.md`, `package.json` — **không** có `.obsidian/`, `.env`, hay `node_modules/`.
-- [ ] Kiểm tra phiên bản trong `package.json` (`2.0.0`, tăng phiên bản theo SemVer cho mỗi bản phát hành mới).
+- [ ] Kiểm tra phiên bản trong `package.json` (`2.2.0`, tăng phiên bản theo SemVer cho mỗi bản phát hành mới).
 - [ ] Kiểm tra `"name": "@dokyanh/brain-hub"` đã đúng scope npm của bạn chưa (nếu tài khoản npm là `dokyanh220`, đổi `"name"` thành `"@dokyanh220/brain-hub"` trước khi publish).
 
 ## 2. Publish lên GitHub
@@ -16,9 +16,11 @@
 ```bash
 git status
 git add .
-git commit -m "feat: upgrade OEB to v2.0 (3-tier bug recall, loop detection, self-correction)"
-git tag v2.0.0
+git commit -m "release: OEB v2.2.0"
+git tag v2.2.0
 git push origin main --tags
+# Xuất bản zip phát hành (tùy chọn):
+git archive --format=zip --prefix=brain-hub-v2.2.0/ --output=dist/brain-hub-v2.2.0.zip HEAD
 ```
 
 *(Tùy chọn: vào tab **Releases** trên GitHub tạo Release `v1.0.0` từ tag vừa push và ghi tóm tắt thay đổi.)*

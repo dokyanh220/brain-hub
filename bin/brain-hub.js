@@ -7,6 +7,7 @@ import { PACKAGE_ROOT, copyDirOverwrite, readJsonSafe, readOebConfig } from '../
 import { runInit } from '../lib/init.js';
 import { validateVault } from '../lib/validate.js';
 import { reindexPending } from '../lib/pending.js';
+import { startMcpStdioServer } from '../mcp/oeb-mcp.js';
 
 const pkg = readJsonSafe(path.join(PACKAGE_ROOT, 'package.json'), { version: '1.0.0' });
 
@@ -29,6 +30,7 @@ program
   .description('Khởi tạo cấu trúc OEB trong một vault Obsidian ĐÃ TẠO THỦ CÔNG')
   .option('-v, --vault <path>', 'Đường dẫn tới vault Obsidian đã có thư mục .obsidian/')
   .option('-g, --global', 'Merge hook OEB vào ~/.gemini/config/hooks.json (dùng chung mọi repo Antigravity)')
+  .option('-m, --multi-machine', 'Bật chế độ 2 máy (ghi vault .gitignore Sync vs Local + thay MCP bằng oeb-mcp 5 tool khi đi cùng --global)')
   .option('-c, --claude', 'Merge hook OEB vào <vault>/.claude/settings.json cho Claude Code')
   .option('--project-skill <repoPath>', 'Cài thêm skill OEB cấp dự án vào <repoPath>/.agents/skills/oeb/')
   .action(async (opts) => {
@@ -38,8 +40,10 @@ program
       console.log(`   - File seed mới tạo: ${res.createdSeeds.length}`);
       console.log(`   - Hook Antigravity (vault): ${res.vaultHooksPath}`);
       console.log(`   - Cấu hình mặc định OEB: ${res.oebConfigPath}`);
+      if (res.vaultGitignorePath) console.log(`   - Vault .gitignore (2 máy): ${res.vaultGitignorePath}`);
       if (res.globalHooksPath) console.log(`   - Hook Antigravity (global): ${res.globalHooksPath}`);
       if (res.globalRulePath) console.log(`   - Rule always-on (global): ${res.globalRulePath}`);
+      if (res.mcpConfigPath) console.log(`   - MCP oeb-mcp (5 tool): ${res.mcpConfigPath}`);
       if (res.claudeSettingsPath) console.log(`   - Hook Claude Code: ${res.claudeSettingsPath}`);
       if (res.projectSkillPath) console.log(`   - Skill cấp dự án: ${res.projectSkillPath}`);
       console.log('   Bước tiếp theo: cấu hình MCP filesystem trỏ vào vault và chạy `brain-hub validate`.');
@@ -113,6 +117,44 @@ program
         fs.rmSync(oldDir, { recursive: true, force: true });
         console.log(`🗑️  Đã gỡ bản skill cũ: ${oldDir}`);
       }
+    } catch (err) {
+      console.error(`❌ Lỗi: ${err.message}`);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('mcp')
+  .description('Khởi chạy Local Slim MCP Server (5 tool, stdio JSON-RPC 2.0) cho vault OEB')
+  .option('-v, --vault <path>', 'Đường dẫn tới vault Obsidian')
+  .action((opts) => {
+    try {
+      const target = resolveVaultOrFail(opts.vault);
+      startMcpStdioServer(target);
+    } catch (err) {
+      console.error(`❌ Lỗi: ${err.message}`);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('drafts [vaultPath]')
+  .description('Liệt kê các file draft đang chờ duyệt trong raw/drafts/')
+  .action((vaultPath) => {
+    try {
+      const target = resolveVaultOrFail(vaultPath);
+      const dir = path.join(target, 'raw', 'drafts');
+      if (!fs.existsSync(dir)) {
+        console.log('Không có thư mục raw/drafts/.');
+        return;
+      }
+      const files = fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort();
+      if (files.length === 0) {
+        console.log('✅ Không có draft nào đang chờ duyệt.');
+        return;
+      }
+      console.log(`📝 Có ${files.length} draft trong raw/drafts/:`);
+      for (const f of files) console.log(`   - raw/drafts/${f}`);
     } catch (err) {
       console.error(`❌ Lỗi: ${err.message}`);
       process.exit(1);

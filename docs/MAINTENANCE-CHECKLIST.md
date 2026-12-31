@@ -12,6 +12,7 @@
 - [ ] **`INDEX.md` lệch so với filesystem** — đối chiếu file thật trong `wiki/` & `projects/` với `INDEX.md` (và kiểm tra `.agent/hook-state.json`, số dòng ≤ 300). Chỉ rebuild hoặc tách sub-index khi user xác nhận.
 - [ ] **Dự án chưa có `lessons.md` hoặc `decisions.md`** — kiểm tra mọi thư mục `projects/YYYY-MM-<slug>/` (không để toàn placeholder `{{...}}`). Đề xuất bổ sung.
 - [ ] **Hàng đợi `pending/` > 50 mục** — xem dòng tổng hợp của `.agent/pending/_index.md` (hoặc chạy `brain-hub pending reindex`). Nhắc user duyệt bớt để tránh ứ đọng.
+- [ ] **Playbooks cần rà soát** — kiểm tra `wiki/playbooks/` có file nào bị hạ `status: needs-review` hoặc `broken` (do chạy lại gặp lỗi/dính loop) để cập nhật hoặc gỡ bỏ.
 - [ ] **Cập nhật `.agent/state.json`** — ghi `last_cleanup` (ngày hôm nay) và `last_cleanup_session` (= `sessions_count` hiện tại); ghi 1 dòng `MAINTENANCE` vào `.agent/log.md`.
 
 ## Ghi chú / quyết định của bạn

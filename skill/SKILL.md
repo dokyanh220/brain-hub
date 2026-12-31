@@ -1,9 +1,9 @@
 ---
 name: oeb
-description: OEB (Obsidian Experience Brain) v2.1 — Second Brain trên Obsidian qua MCP filesystem với 3 tầng gợi nhớ lỗi, Hard Bug Protocol, Recall Engine, Loop Detection có Phase Reset, Self-Correction, Project Check/Create Gate, Pending Queue có hỏi cuối phiên + duyệt đầu phiên, và hash precondition. LUÔN chủ động kích hoạt cho mọi phiên làm việc dự án, thiết kế, debug, code hoặc quản lý tri thức (không cần user nhắc tên OEB).
+description: OEB (Obsidian Experience Brain) v2.3 — Second Brain trên Obsidian với Local Slim MCP 5 tool (node:sqlite FTS5 + Associative Recall + Confidence Gate), 3 tầng gợi nhớ lỗi, Loop Detection có Phase Reset, Playbooks tự động, Project Gate, và đồng bộ 2 máy không Git conflict. LUÔN chủ động kích hoạt cho mọi phiên làm việc dự án, thiết kế, debug, code (không cần user nhắc tên OEB).
 ---
 
-# OEB — Obsidian Experience Brain (v2.1)
+# OEB — Obsidian Experience Brain (v2.3)
 
 > Tác giả: **dokyanh**
 
@@ -17,6 +17,7 @@ Bản gốc skill nằm tại `.agent/rules.md` trong vault. **Agent tự độn
 - **3 tầng gợi nhớ lỗi:** **Tầng 1 — Nhớ lỗi** (`_bug-index.md`) → **Tầng 2 — Nhớ cách sửa** (`wiki/bugs/<slug>.md`) → **Tầng 3 — Nhớ ngữ cảnh** (`_bug-context-map.md`: `fix_works_when`, `fix_fails_when`, `similar_but_different`).
 - **Project Gate:** trước khi tạo project mới, kiểm tra `state.json.current_project`, `projects/`, `INDEX.md`; chỉ tạo mới khi chắc chắn chưa tồn tại.
 - **Playbooks tự động (có xác minh):** với task lặp lại đã `verify` pass & không lỗi/loop, được tự ghi thẳng `wiki/playbooks/<slug>.md` + thông báo 1 dòng `[OEB] 📌` (xem `.agent/references/playbooks.md`).
+- **3 Phản xạ Gợi nhớ & `[OEB HARD GATE]`:** khi có `oeb-mcp`, hook `PreToolUse` (`on_pre_edit.js`) sẽ **chặn `write_file`/`edit_file`** cho tới khi gọi `recall` ít nhất 1 lần trong phiên (gõ `[no-oeb]` để bỏ qua tạm). Gọi `recall` tại 3 thời điểm: (1) trước khi lên plan (domain + stack), (2) ngay khi gặp lỗi/log lạ (`error_signature` + `context`), (3) trước khi làm task lặp lại (`tags=["playbook"]`). Tuân thủ **Confidence Gate** (`HIGH` → áp dụng kèm `[[link]]`; `AMBIGUOUS` → kiểm tra Tầng 3 & hỏi user; `MISS` → không suy diễn), gọi `reinforce` sau khi `verify`, và dùng `capture_draft` kèm `cues` song ngữ Việt+Anh.
 - **Hiện diện rõ ràng trong lúc làm việc:** ở mỗi phiên kỹ thuật/dự án/debug, chủ động nêu ngắn gọn trạng thái **`[OEB]`** (1–2 dòng: đã tra cứu gì trong `INDEX.md` / `_bug-index.md`, có mục `pending/` nào chờ duyệt không, và cuối phiên có đề xuất `📝` gì ghi vào Second Brain không) để người dùng luôn thấy Second Brain đang học và cập nhật liên tục.
 
 ## 1. 16 Anti-Hallucination Rules (bất khả xâm phạm)
@@ -44,7 +45,7 @@ Bản gốc skill nằm tại `.agent/rules.md` trong vault. **Agent tự độn
 
 | Bước | Việc cần làm | Budget | Vì sao |
 | :--- | :--- | :--- | :--- |
-| 1 | Đọc `INDEX.md` (≤300 dòng). | ≤400 | Nguồn chân lý duy nhất, tránh quét cả vault. |
+| 1 | **Nếu có `oeb-mcp`:** gọi thẳng `recall(topic, error_signature, tags, context)` (không cần đọc `INDEX.md` thủ công; server tự sinh `INDEX.md` nếu thiếu). **Nếu không có `oeb-mcp`:** đọc `INDEX.md` (≤300 dòng). | ≤400 | Giảm từ ~4 lượt MCP thô xuống 1 lượt, chống lỗi thiếu `INDEX.md` trên máy clone mới. |
 | 2 | Đọc `.agent/state.json` (+ `.agent/hook-state.json` nếu có). | ≤150 | Giữ ngữ cảnh, cờ `index_stale`, `project_warnings`, `recovered_bug`. |
 | 3 | Đọc `.agent/pending/_index.md` (≤20 dòng). | ≤100 | Xem nhanh ứng viên chờ duyệt, không đọc cả JSONL. |
 | 4 | Đọc session mới nhất trong `.agent/sessions/`. Nếu có bug `investigating`/`loop-detected`/`paused` → nạp vào `current_bug` (**không** reset `attempts_this_phase` hay `eliminated`). Nếu có cảnh báo thiếu project → tạo project trước. | ≤200 | Tiếp nối xuyên phiên và xử lý sớm lỗi cấu trúc project. |

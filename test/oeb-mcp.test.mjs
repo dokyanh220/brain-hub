@@ -1,0 +1,246 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { OebIndex } from '../mcp/indexer.js';
+import { createOebHandlers } from '../mcp/oeb-mcp.js';
+import { writeVaultGitignore } from '../lib/fsutil.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+const EXAMPLE_VAULT = path.join(ROOT, 'examples', 'url-shortener');
+
+function mkTemp(prefix) {
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+function copyDir(src, dst) {
+  fs.mkdirSync(dst, { recursive: true });
+  for (const e of fs.readdirSync(src, { withFileTypes: true })) {
+    const s = path.join(src, e.name);
+    const d = path.join(dst, e.name);
+    if (e.isDirectory()) copyDir(s, d);
+    else fs.copyFileSync(s, d);
+  }
+}
+
+const cleanupDirs = [];
+try {
+  // 1. FTS5 + Incremental Index + Auto-gen INDEX.md khi thiếu (fresh clone)
+  const v1 = mkTemp('oeb-t1-');
+  cleanupDirs.push(v1);
+  copyDir(EXAMPLE_VAULT, v1);
+  fs.unlinkSync(path.join(v1, 'INDEX.md')); // giả lập máy clone mới bị gitignore INDEX.md
+
+  const idx = new OebIndex(v1);
+  const s1 = idx.syncIndex();
+  assert.equal(s1.engine, 'node:sqlite-fts5', 'Phải dùng node:sqlite FTS5 trên Node 24');
+  assert.ok(s1.indexed >= 10, `Expected >=10 indexed, got ${s1.indexed}`);
+  assert.ok(fs.existsSync(path.join(v1, 'INDEX.md')), 'syncIndex phải tự sinh INDEX.md khi thiếu');
+  const s2 = idx.syncIndex();
+  assert.equal(s2.indexed, 0, 'Lần sync thứ 2 phải bỏ qua toàn bộ file chưa đổi');
+  assert.equal(s2.skipped, s1.total);
+
+  const idxGen = idx.regenerateIndex();
+  assert.ok(idxGen.lines <= 300 && idxGen.total >= 10);
+  assert.ok(fs.readFileSync(path.join(v1, 'INDEX.md'), 'utf8').includes('wiki/bugs/sqlite-busy-parallel-tests.md'));
+  console.log('✅ Test 1 PASS: FTS5 incremental index & auto-regen missing INDEX.md');
+
+  // 2. Associative Recall & Confidence Gate (Vietnamese cue -> English bug, AMBIGUOUS, MISS)
+  const rAmbig = idx.recall({ topic: 'khóa DB khi chạy test', error_signature: 'SQLITE_BUSY' });
+  assert.equal(rAmbig.confidence, 'AMBIGUOUS', `Expected AMBIGUOUS, got ${rAmbig.confidence}`);
+  assert.ok(rAmbig.results.some((r) => r.note_id.includes('sqlite-lock-unclosed-transaction')));
+  assert.ok(rAmbig.results.some((r) => r.note_id.includes('sqlite-busy-parallel-tests')));
+
+  const rMiss = idx.recall({ topic: 'kubernetes helm chart ingress controller' });
+  assert.equal(rMiss.confidence, 'MISS', `Expected MISS, got ${rMiss.confidence}`);
+  assert.equal(rMiss.results.length, 0);
+  idx.close();
+  console.log('✅ Test 2 PASS: Associative Recall (cues Việt→Anh, AMBIGUOUS, MISS)');
+
+  // 3. Secret Guard + capture_draft + reinforce
+  const h = createOebHandlers(v1);
+  const blockedToken = h.handleTool('capture_draft', {
+    kind: 'lesson',
+    title: 'Leak test',
+    body: 'Token la ghp_1234567890abcdef1234567890abcdef1234',
+  });
+  assert.equal(blockedToken.blocked, true, 'Phải chặn GitHub token');
+
+  const blockedIp = h.handleTool('capture_draft', {
+    kind: 'lesson',
+    title: 'Internal IP test',
+    body: 'Server noi bo tai 192.168.1.50',
+  });
+  assert.equal(blockedIp.blocked, true, 'Phải chặn IP nội bộ');
+
+  const okDraft = h.handleTool('capture_draft', {
+    kind: 'lesson',
+    title: 'Tranh loi khoa DB khi test',
+    cues: ['khóa bảng', 'sqlite lock'],
+    body: 'Luon dat busy_timeout va ROLLBACK trong catch.',
+    tags: ['sqlite', 'lesson'],
+  });
+  assert.equal(okDraft.ok, true);
+  assert.ok(fs.existsSync(path.join(v1, okDraft.draft_path)));
+
+  // Reinforce failed -> needs-review; reinforce worked + new_cue -> recalls new_cue
+  h.handleTool('reinforce', {
+    note_id: 'wiki/playbooks/node-sqlite-tdd-setup.md',
+    outcome: 'failed',
+    reason: 'Thử nghiệm hạ trạng thái',
+  });
+  const afterFail = h.handleTool('recall', { topic: 'khởi tạo SQLite TDD', tags: ['playbook'] });
+  const pb = afterFail.results.find((r) => r.note_id === 'wiki/playbooks/node-sqlite-tdd-setup.md');
+  assert.ok(pb && pb.status === 'needs-review', `Expected needs-review, got ${pb && pb.status}`);
+
+  h.handleTool('reinforce', {
+    note_id: 'wiki/decisions/sqlite-for-small-services.md',
+    outcome: 'worked',
+    new_cue: 'dich vu nho don node sieu gon',
+  });
+  const afterCue = h.handleTool('recall', { topic: 'dich vu nho don node sieu gon' });
+  assert.ok(
+    afterCue.results.some((r) => r.note_id === 'wiki/decisions/sqlite-for-small-services.md'),
+    'Phải gợi nhớ được qua new_cue vừa học từ reinforce',
+  );
+  h.index.close();
+  console.log('✅ Test 3 PASS: Secret guard, capture_draft, reinforce (needs-review + new_cue)');
+
+  // 4. 2-Clone Git Conflict Simulation (Windows home <-> Debian work)
+  const gitRoot = mkTemp('oeb-git-');
+  cleanupDirs.push(gitRoot);
+  const bare = path.join(gitRoot, 'remote.git');
+  const home = path.join(gitRoot, 'home');
+  const work = path.join(gitRoot, 'work');
+
+  execFileSync('git', ['init', '--bare', bare], { stdio: 'pipe' });
+  execFileSync('git', ['clone', bare, home], { stdio: 'pipe' });
+  execFileSync('git', ['-C', home, 'config', 'user.email', 'test@local'], { stdio: 'pipe' });
+  execFileSync('git', ['-C', home, 'config', 'user.name', 'Home'], { stdio: 'pipe' });
+  copyDir(EXAMPLE_VAULT, home);
+  writeVaultGitignore(home);
+  execFileSync('git', ['-C', home, 'add', '.'], { stdio: 'pipe' });
+  execFileSync('git', ['-C', home, 'commit', '-m', 'init vault'], { stdio: 'pipe' });
+  execFileSync('git', ['-C', home, 'push', '-u', 'origin', 'HEAD'], { stdio: 'pipe' });
+
+  execFileSync('git', ['clone', bare, work], { stdio: 'pipe' });
+  execFileSync('git', ['-C', work, 'config', 'user.email', 'test@local'], { stdio: 'pipe' });
+  execFileSync('git', ['-C', work, 'config', 'user.name', 'Work'], { stdio: 'pipe' });
+
+  // Both machines concurrently capture drafts + reinforce + rebuild local cache.sqlite & INDEX.md
+  const hHome = createOebHandlers(home);
+  const hWork = createOebHandlers(work);
+  hHome.handleTool('capture_draft', { kind: 'lesson', title: 'Home discovery', body: 'From home', auto_push: true });
+  hHome.index.regenerateIndex();
+  hWork.handleTool('capture_draft', { kind: 'lesson', title: 'Work discovery', body: 'From work', auto_push: false });
+  hWork.handleTool('reinforce', { note_id: 'wiki/tech/sqlite-wal.md', outcome: 'worked', new_cue: 'wal ssd', auto_push: false });
+  hWork.index.regenerateIndex();
+
+  execFileSync('git', ['-C', work, 'add', 'raw/drafts', 'raw/signals'], { stdio: 'pipe' });
+  execFileSync('git', ['-C', work, 'commit', '-m', 'work draft + signal'], { stdio: 'pipe' });
+  execFileSync('git', ['-C', work, 'pull', '--rebase', '--autostash'], { stdio: 'pipe' });
+  execFileSync('git', ['-C', work, 'push'], { stdio: 'pipe' });
+  execFileSync('git', ['-C', home, 'pull', '--rebase', '--autostash'], { stdio: 'pipe' });
+
+  const homeDrafts = fs.readdirSync(path.join(home, 'raw', 'drafts')).filter((f) => f.endsWith('.md'));
+  const workDrafts = fs.readdirSync(path.join(work, 'raw', 'drafts')).filter((f) => f.endsWith('.md'));
+  assert.equal(homeDrafts.length, 2, 'Home phải thấy đủ cả 2 draft sau sync');
+  assert.equal(workDrafts.length, 2, 'Work phải thấy đủ cả 2 draft sau sync');
+  hHome.index.close();
+  hWork.index.close();
+  console.log('✅ Test 4 PASS: 2-Clone Git sync song song — 0 merge conflict');
+
+  // 5. JSON-RPC 2.0 Stdio Smoke Test via CLI `brain-hub mcp`
+  const rpcInput = [
+    JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05' } }),
+    JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
+    JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }),
+    JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'sync_status', arguments: {} } }),
+  ].join('\n') + '\n';
+
+  const res = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'brain-hub.js'), 'mcp', '--vault', v1], {
+    input: rpcInput,
+    encoding: 'utf8',
+    timeout: 8000,
+  });
+  assert.equal(res.status, 0, `MCP stdio exited with ${res.status}: ${res.stderr}`);
+  const outLines = res.stdout.trim().split(/\r?\n/).map((l) => JSON.parse(l));
+  assert.equal(outLines.length, 3);
+  assert.equal(outLines[0].result.serverInfo.name, 'oeb-mcp');
+  assert.equal(outLines[1].result.tools.length, 5, 'Phải có đúng 5 tool');
+  const statusPayload = JSON.parse(outLines[2].result.content[0].text);
+  assert.ok(statusPayload.index.total >= 10);
+  console.log('✅ Test 5 PASS: JSON-RPC 2.0 stdio smoke test (5 tools, exit 0)');
+
+  // 6. Hard Gate (on_pre_edit.js deny -> [no-oeb] bypass -> on_edit.js recall unlock -> allow)
+  const fakeHome = mkTemp('oeb-hg-home-');
+  cleanupDirs.push(fakeHome);
+  fs.mkdirSync(path.join(fakeHome, '.gemini', 'config'), { recursive: true });
+  fs.writeFileSync(
+    path.join(fakeHome, '.gemini', 'config', 'mcp_config.json'),
+    JSON.stringify({ mcpServers: { 'oeb-mcp': { command: 'node', args: [] } } }),
+    'utf8',
+  );
+  const envWithFakeHome = { ...process.env, USERPROFILE: fakeHome, HOME: fakeHome };
+  const preScript = path.join(ROOT, 'hooks', 'on_pre_edit.js');
+  const postScript = path.join(ROOT, 'hooks', 'on_edit.js');
+
+  const runHook = (script, payload) => {
+    const r = spawnSync(process.execPath, [script, '--vault', v1], {
+      input: JSON.stringify(payload),
+      encoding: 'utf8',
+      env: envWithFakeHome,
+      timeout: 5000,
+    });
+    assert.equal(r.status, 0, `${script} failed: ${r.stderr}`);
+    return JSON.parse(r.stdout.trim());
+  };
+
+  const denied = runHook(preScript, {
+    conversationId: 'conv-hg-1',
+    lastUserInput: 'Fix SQLite lock bug',
+    toolCall: { name: 'write_file', args: { Path: path.join(fakeHome, 'app.py') } },
+  });
+  assert.equal(denied.decision, 'deny', 'Phải chặn write_file khi chưa gọi oeb-mcp/recall');
+  assert.ok(denied.reason.includes('OEB HARD GATE'));
+
+  const bypassed = runHook(preScript, {
+    conversationId: 'conv-hg-1',
+    lastUserInput: 'Sửa nhanh typo [no-oeb]',
+    toolCall: { name: 'write_file', args: { Path: path.join(fakeHome, 'app.py') } },
+  });
+  assert.equal(bypassed.decision, 'allow', 'Phải cho qua khi có [no-oeb]');
+
+  runHook(postScript, {
+    conversationId: 'conv-hg-1',
+    toolCall: {
+      name: 'call_mcp_tool',
+      args: { ServerName: 'oeb-mcp', ToolName: 'recall', Arguments: { topic: 'sqlite lock' } },
+    },
+  });
+  assert.ok(
+    fs.readFileSync(path.join(v1, 'ACTIVITY.md'), 'utf8').includes('**RECALL** (oeb-mcp:recall)'),
+    'ACTIVITY.md phải ghi nhận oeb-mcp:recall',
+  );
+
+  const unlocked = runHook(preScript, {
+    conversationId: 'conv-hg-1',
+    lastUserInput: 'Fix SQLite lock bug',
+    toolCall: { name: 'write_file', args: { Path: path.join(fakeHome, 'app.py') } },
+  });
+  assert.equal(unlocked.decision, 'allow', 'Phải mở khóa sau khi đã gọi oeb-mcp/recall');
+  console.log('✅ Test 6 PASS: OEB Hard Gate (deny → [no-oeb] bypass → recall unlock → allow)');
+
+  console.log('\n🎉 ALL 6 OEB v2.3 AUTOMATED TESTS PASSED!');
+} finally {
+  for (const d of cleanupDirs) {
+    try {
+      fs.rmSync(d, { recursive: true, force: true });
+    } catch {
+      // ignore
+    }
+  }
+}

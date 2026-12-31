@@ -1,7 +1,7 @@
 {
   "name": "@dokyanh/brain-hub",
-  "version": "2.2.0",
-  "description": "OEB (Obsidian Experience Brain) v2 — CLI, skill 3 tầng gợi nhớ lỗi, Loop Detection xuyên phiên, Self-Correction, templates và hooks cho AI Agent.",
+  "version": "2.3.0",
+  "description": "OEB (Obsidian Experience Brain) v2.3 — CLI, Local Slim MCP 5 tool (node:sqlite FTS5 + Associative Recall), đồng bộ 2 máy không Git conflict, 3 tầng gợi nhớ lỗi, Loop Detection + Phase Reset, Playbooks tự động.",
   "type": "module",
   "author": "dokyanh",
   "license": "MIT",
@@ -14,6 +14,7 @@
   "files": [
     "bin",
     "lib",
+    "mcp",
     "skill",
     "hooks",
     "templates",

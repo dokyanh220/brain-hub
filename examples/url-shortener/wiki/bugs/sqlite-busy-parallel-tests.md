@@ -3,6 +3,7 @@ type: bug
 category: lesson
 source: "[[.agent/pending/bugs.jsonl]]"
 tags: [bug, database, sqlite, testing]
+cues: ["SQLITE_BUSY", "database is locked", "khóa DB", "test song song", "busy_timeout"]
 severity: "medium"
 loop_prone: false
 created: "2026-12-21"
