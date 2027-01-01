@@ -329,7 +329,76 @@ try {
   hl.closeAll();
   console.log('✅ Test 7 PASS: Layered Brain (project > global, override_warning, prefixed IDs, target guard)');
 
-  console.log('\n🎉 ALL 7 OEB v2.4 AUTOMATED TESTS PASSED!');
+  // 8. Auto-Recall Harness (PreInvocation topic-shift + dedupe + invocationNum gate) & Clean Stop Hook
+  const promptScript = path.join(ROOT, 'hooks', 'on_prompt.js');
+  const stopScript = path.join(ROOT, 'hooks', 'on_stop.js');
+  const runPrompt = (payload) => {
+    const r = spawnSync(process.execPath, [promptScript, '--vault', v1, '--pkg', ROOT], {
+      input: JSON.stringify(payload),
+      encoding: 'utf8',
+      env: envWithFakeHome,
+      timeout: 5000,
+    });
+    assert.equal(r.status, 0, `on_prompt failed: ${r.stderr}`);
+    return JSON.parse(r.stdout.trim());
+  };
+
+  // Turn 1: unrelated topic -> MISS -> {} (0 token)
+  const pMiss = runPrompt({ conversationId: 'conv-tr', invocationNum: 0, lastUserInput: 'Sửa file .pkt Packet Tracer' });
+  assert.deepEqual(pMiss, {}, 'Chủ đề chưa có trong brain phải trả {}');
+
+  // Turn 2: topic shift to SQLite lock -> auto-injects top matching notes!
+  const pShift = runPrompt({
+    conversationId: 'conv-tr',
+    invocationNum: 0,
+    lastUserInput: 'khóa DB khi chạy test song song SQLITE_BUSY',
+  });
+  assert.ok(Array.isArray(pShift.injectSteps) && pShift.injectSteps.length === 1, 'Phải tự inject khi đổi chủ đề');
+  const msgText = pShift.injectSteps[0].systemMessage.systemMessage;
+  assert.ok(msgText.includes('OEB AUTO-RECALL') && msgText.includes('sqlite-busy-parallel-tests'));
+
+  // Turn 3: same topic again -> deduped -> {}
+  const pDup = runPrompt({
+    conversationId: 'conv-tr',
+    invocationNum: 0,
+    lastUserInput: 'khóa DB khi chạy test song song SQLITE_BUSY',
+  });
+  assert.deepEqual(pDup, {}, 'Phải dedupe note đã bơm trong cùng conversationId');
+
+  // Turn 4: mid-tool-loop invocationNum=1 -> skipped immediately
+  const pMid = runPrompt({
+    conversationId: 'conv-tr-2',
+    invocationNum: 1,
+    lastUserInput: 'khóa DB khi chạy test song song SQLITE_BUSY',
+  });
+  assert.deepEqual(pMid, {}, 'Không chạy ở invocationNum !== 0');
+
+  // Clean on_stop: reset recent_edited_files first, then 2 calls with no open bug & no edits produce 0 SESSION_STOP spam
+  const hsPath = path.join(v1, '.agent', 'hook-state.json');
+  const hsObj = JSON.parse(fs.readFileSync(hsPath, 'utf8'));
+  hsObj.recent_edited_files = {};
+  fs.writeFileSync(hsPath, JSON.stringify(hsObj, null, 2), 'utf8');
+  const actBefore = fs.readFileSync(path.join(v1, 'ACTIVITY.md'), 'utf8');
+  const stopCountBefore = (actBefore.match(/\*\*SESSION_STOP\*\*/g) || []).length;
+  const sessionsDir = path.join(v1, '.agent', 'sessions');
+  const sessBefore = fs.existsSync(sessionsDir) ? fs.readdirSync(sessionsDir).length : 0;
+  for (let i = 0; i < 2; i += 1) {
+    const rs = spawnSync(process.execPath, [stopScript, '--vault', v1], {
+      input: JSON.stringify({ conversationId: 'conv-tr' }),
+      encoding: 'utf8',
+      env: envWithFakeHome,
+      timeout: 5000,
+    });
+    assert.equal(rs.status, 0);
+  }
+  const actAfter = fs.readFileSync(path.join(v1, 'ACTIVITY.md'), 'utf8');
+  const stopCountAfter = (actAfter.match(/\*\*SESSION_STOP\*\*/g) || []).length;
+  const sessAfter = fs.existsSync(sessionsDir) ? fs.readdirSync(sessionsDir).length : 0;
+  assert.equal(stopCountAfter, stopCountBefore, 'Không spam SESSION_STOP khi không có thay đổi');
+  assert.equal(sessAfter, sessBefore, 'Không tạo file session mới khi current_bug đang trống');
+  console.log('✅ Test 8 PASS: Auto-Recall topic-shift + dedupe + clean on_stop (0 spam)');
+
+  console.log('\n🎉 ALL 8 OEB v2.5 AUTOMATED TESTS PASSED!');
 } finally {
   for (const d of cleanupDirs) {
     try {

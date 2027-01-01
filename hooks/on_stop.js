@@ -68,11 +68,13 @@ function appendHookLog(vaultPath, line) {
 function drainStdin() {
   try {
     if (!process.stdin.isTTY) {
-      fs.readFileSync(0, 'utf8');
+      const raw = fs.readFileSync(0, 'utf8').trim();
+      return raw ? JSON.parse(raw) : {};
     }
   } catch {
     // ignore
   }
+  return {};
 }
 
 function rebuildPendingIndex(vaultPath) {
@@ -173,7 +175,7 @@ function formatSessionStamp(date) {
   return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}`;
 }
 
-function writeSessionSummary(vaultPath) {
+function writeSessionSummary(vaultPath, input = {}) {
   const agentDir = path.join(vaultPath, '.agent');
   if (!fs.existsSync(agentDir)) return;
 
@@ -212,47 +214,57 @@ function writeSessionSummary(vaultPath) {
   const eliminated = bug ? formatEntryList(bug.eliminated) : 'none';
 
   const lastSession = state && state.last_session ? state.last_session : {};
-  const recentFiles =
+  const recentFilesObj =
     hookState && hookState.recent_edited_files && typeof hookState.recent_edited_files === 'object'
-      ? Object.keys(hookState.recent_edited_files)
-      : [];
+      ? hookState.recent_edited_files
+      : {};
+  const recentFiles = Object.keys(recentFilesObj);
 
-  const md = [
-    '---',
-    `session: "${stamp}"`,
-    `date: "${dateStr}"`,
-    `bug_id: "${bugId}"`,
-    `status: "${bugStatus}"`,
-    `phase: ${phase}`,
-    `phase_started_by: "${phaseStartedBy}"`,
-    `attempts_total: ${attemptsTotal}`,
-    `attempts_this_phase: ${attemptsThisPhase}`,
-    `sessions_spanned: ${spanned}`,
-    '---',
-    '',
-    `# Session Summary — ${stamp}`,
-    '',
-    '## Trạng thái bug đang xử lý',
-    '',
-    `- **bug_id:** ${bugId}`,
-    `- **status:** ${bugStatus}`,
-    `- **phase:** ${phase} (${phaseStartedBy})`,
-    `- **attempts_total:** ${attemptsTotal}`,
-    `- **attempts_this_phase:** ${attemptsThisPhase}`,
-    `- **sessions_spanned:** ${spanned}`,
-    `- **hypotheses_tried:** ${tried}`,
-    `- **eliminated:** ${eliminated}`,
-    '',
-    '## Tóm tắt phiên',
-    '',
-    `- **sessions_count:** ${Number(state.sessions_count || 0)}`,
-    `- **Task:** ${lastSession.task || '(chưa ghi)'}`,
-    `- **Kết quả:** ${lastSession.summary || '(chưa ghi)'}`,
-    `- **File đã sửa (hook ghi nhận):** ${recentFiles.length ? recentFiles.join(', ') : '(không có)'}`,
-    '',
-  ].join('\n');
+  // ponytail: Antigravity Stop fires every turn — only persist session file when a bug is open,
+  // and overwrite 1 file per conversationId instead of spamming YYYYMMDD-HHMM.md every minute.
+  const hasOpenBug = Boolean(bug && (bugStatus === 'investigating' || bugStatus === 'loop-detected' || bugStatus === 'paused'));
+  if (hasOpenBug) {
+    const convRaw = input && typeof input.conversationId === 'string' ? input.conversationId.trim() : '';
+    const sessionFile = convRaw
+      ? `session-${convRaw.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24)}.md`
+      : `${stamp}.md`;
+    const md = [
+      '---',
+      `session: "${stamp}"`,
+      `date: "${dateStr}"`,
+      `bug_id: "${bugId}"`,
+      `status: "${bugStatus}"`,
+      `phase: ${phase}`,
+      `phase_started_by: "${phaseStartedBy}"`,
+      `attempts_total: ${attemptsTotal}`,
+      `attempts_this_phase: ${attemptsThisPhase}`,
+      `sessions_spanned: ${spanned}`,
+      '---',
+      '',
+      `# Session Summary — ${stamp}`,
+      '',
+      '## Trạng thái bug đang xử lý',
+      '',
+      `- **bug_id:** ${bugId}`,
+      `- **status:** ${bugStatus}`,
+      `- **phase:** ${phase} (${phaseStartedBy})`,
+      `- **attempts_total:** ${attemptsTotal}`,
+      `- **attempts_this_phase:** ${attemptsThisPhase}`,
+      `- **sessions_spanned:** ${spanned}`,
+      `- **hypotheses_tried:** ${tried}`,
+      `- **eliminated:** ${eliminated}`,
+      '',
+      '## Tóm tắt phiên',
+      '',
+      `- **sessions_count:** ${Number(state.sessions_count || 0)}`,
+      `- **Task:** ${lastSession.task || '(chưa ghi)'}`,
+      `- **Kết quả:** ${lastSession.summary || '(chưa ghi)'}`,
+      `- **File đã sửa (hook ghi nhận):** ${recentFiles.length ? recentFiles.join(', ') : '(không có)'}`,
+      '',
+    ].join('\n');
 
-  fs.writeFileSync(path.join(sessionsDir, `${stamp}.md`), md, 'utf8');
+    fs.writeFileSync(path.join(sessionsDir, sessionFile), md, 'utf8');
+  }
 
   // Kiểm tra current_project tồn tại & nguy cơ trùng lặp slug
   const projectWarnings = [];
@@ -284,20 +296,26 @@ function writeSessionSummary(vaultPath) {
     }
   }
 
+  const touchedSig = JSON.stringify({ recentFilesObj, bugId, bugStatus, attemptsTotal, projectWarnings });
+  const prevSig = hookState && hookState.last_stop_sig ? hookState.last_stop_sig : '';
+  const hasMeaningfulChange = touchedSig !== prevSig && (recentFiles.length > 0 || hasOpenBug || projectWarnings.length > 0);
+
   try {
     const hookStatePath = path.join(agentDir, 'hook-state.json');
     const nextHookState = {
       index_stale: Boolean(hookState && hookState.index_stale),
       stale_files: Array.isArray(hookState && hookState.stale_files) ? hookState.stale_files : [],
-      recent_edited_files:
-        hookState && hookState.recent_edited_files && typeof hookState.recent_edited_files === 'object'
-          ? hookState.recent_edited_files
-          : {},
+      recent_edited_files: recentFilesObj,
       recovered_bug: (hookState && hookState.recovered_bug) || null,
       project_warnings: projectWarnings,
       recalled_conversations: Array.isArray(hookState && hookState.recalled_conversations)
         ? hookState.recalled_conversations
         : [],
+      injected_notes:
+        hookState && hookState.injected_notes && typeof hookState.injected_notes === 'object'
+          ? hookState.injected_notes
+          : {},
+      last_stop_sig: hasMeaningfulChange ? touchedSig : prevSig,
       last_event_ts: now.toISOString(),
     };
     fs.writeFileSync(hookStatePath, JSON.stringify(nextHookState, null, 2) + '\n', 'utf8');
@@ -305,22 +323,24 @@ function writeSessionSummary(vaultPath) {
     // ignore
   }
 
-  try {
-    const actPath = path.join(vaultPath, 'ACTIVITY.md');
-    const dateHdr = `## ${now.toISOString().slice(0, 10)}`;
-    const timeStr = now.toTimeString().slice(0, 8);
-    let text = fs.existsSync(actPath)
-      ? fs.readFileSync(actPath, 'utf8')
-      : '# OEB Activity Log\n\n> Tự động ghi bởi hook (chỉ đọc với agent). Theo dõi AI gọi OEB và thao tác ghi chú.\n';
-    if (!text.includes(dateHdr)) text = `${text.trimEnd()}\n\n${dateHdr}\n`;
-    const warnNote = projectWarnings.length ? ` · warn=${projectWarnings.length}` : '';
-    fs.writeFileSync(
-      actPath,
-      `${text.trimEnd()}\n- \`${timeStr}\` **SESSION_STOP** · project=\`${rawProject || 'none'}\` · touched=${recentFiles.length}${warnNote}\n`,
-      'utf8',
-    );
-  } catch {
-    // ignore
+  if (hasMeaningfulChange) {
+    try {
+      const actPath = path.join(vaultPath, 'ACTIVITY.md');
+      const dateHdr = `## ${now.toISOString().slice(0, 10)}`;
+      const timeStr = now.toTimeString().slice(0, 8);
+      let text = fs.existsSync(actPath)
+        ? fs.readFileSync(actPath, 'utf8')
+        : '# OEB Activity Log\n\n> Tự động ghi bởi hook (chỉ đọc với agent). Theo dõi AI gọi OEB và thao tác ghi chú.\n';
+      if (!text.includes(dateHdr)) text = `${text.trimEnd()}\n\n${dateHdr}\n`;
+      const warnNote = projectWarnings.length ? ` · warn=${projectWarnings.length}` : '';
+      fs.writeFileSync(
+        actPath,
+        `${text.trimEnd()}\n- \`${timeStr}\` **SESSION_STOP** · project=\`${rawProject || 'none'}\` · touched=${recentFiles.length}${warnNote}\n`,
+        'utf8',
+      );
+    } catch {
+      // ignore
+    }
   }
 
   // Nhắc bảo trì nếu tới chu kỳ
@@ -336,14 +356,14 @@ function writeSessionSummary(vaultPath) {
 }
 
 function main() {
-  drainStdin();
+  const input = drainStdin();
   const vaultPath = resolveVaultPath();
   if (!fs.existsSync(path.join(vaultPath, '.agent'))) {
     process.stdout.write(JSON.stringify({}));
     return;
   }
   rebuildPendingIndex(vaultPath);
-  writeSessionSummary(vaultPath);
+  writeSessionSummary(vaultPath, input);
   process.stdout.write(JSON.stringify({}));
 }
 

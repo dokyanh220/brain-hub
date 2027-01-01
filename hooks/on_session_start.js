@@ -245,6 +245,10 @@ function main() {
     recalled_conversations: Array.isArray(hookState && hookState.recalled_conversations)
       ? hookState.recalled_conversations
       : [],
+    injected_notes:
+      hookState && hookState.injected_notes && typeof hookState.injected_notes === 'object'
+        ? hookState.injected_notes
+        : {},
     last_event_ts: new Date().toISOString(),
   };
   try {

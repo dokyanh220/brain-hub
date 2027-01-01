@@ -2,6 +2,11 @@
 
 Lịch sử phát triển và thay đổi của skill/CLI OEB (xem thêm `git log`).
 
+## [2.5.0] - 2027-01-01
+- Thêm hook **`PreInvocation` (`hooks/on_prompt.js`)**: tự động chạy `oeb-mcp/recall` khi user đổi chủ đề giữa phiên (`invocationNum === 0`), tự bơm top-3 note liên quan (≤ 400 token), **chống lặp** theo `(conversationId, note_id)` trong `.agent/hook-state.json`, trả `{}` khi `MISS`.
+- Dọn nhiễu **`hooks/on_stop.js`**: chỉ lưu 1 file session theo `conversationId` khi có `current_bug` mở, chỉ ghi `SESSION_STOP` vào `ACTIVITY.md` khi có thay đổi thật (`last_stop_sig`).
+- Thêm **Test 8** kiểm chứng topic-shift auto-recall, dedupe, `invocationNum: 1` skip và clean `on_stop.js`.
+
 ## [2.4.0] - 2026-12-31
 - Nâng cấp `mcp/oeb-mcp.js` thành **Layered Brain Router** (vẫn 1 server, 5 tool, 0 dependency mới): tự phát hiện `<repo>/.brain/` (hoặc `.oeb-project/`) qua `cwd`, hỗ trợ `teamVaults` tùy chọn trong `~/.oeb/config.json`, ưu tiên **`project > team > global`**.
 - Tiền tố `note_id` rõ tầng (`project:`, `team:<name>:`, `global:`), tổng `recall` giữ nguyên top-3 (≤ 600 token), phát sinh `override_warning` khi Project ghi đè rule `high`/`loop_prone` của Global.

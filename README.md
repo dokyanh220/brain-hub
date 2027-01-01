@@ -2,7 +2,7 @@
   <img src="./assets/logo.webp" alt="OEB brain-hub logo" width="180" />
 </p>
 
-<h1 align="center">OEB — Obsidian Experience Brain (v2.4.0)</h1>
+<h1 align="center">OEB — Obsidian Experience Brain (v2.5.0)</h1>
 
 <p align="center">
   <strong>@dokyanh/brain-hub</strong> — CLI, skill, templates, hooks và Local Slim MCP Server (5 tool, <code>node:sqlite</code> FTS5) giúp AI Agent tích lũy kinh nghiệm, gợi nhớ liên tưởng 3 tầng và vận hành đa máy / đa tầng (<code>project &gt; team? &gt; global</code>) trên <strong>Obsidian</strong>.
@@ -34,12 +34,13 @@
 
 ---
 
-## 1. Tổng quan chức năng (v2.4.0)
+## 1. Tổng quan chức năng (v2.5.0)
 
 > **Triết lý cốt lõi:** Agent tự động **"ghi chép"**, KHÔNG tự động **"phán xét"**. Mọi thay đổi tri thức chuẩn đều đi qua vùng đệm chờ bạn duyệt (trừ playbook đã `verify` pass & thoát loop).
 
 | Nhóm chức năng | Mô tả ngắn |
 | :--- | :--- |
+| **Auto-Recall Harness (`PreInvocation`)** | Hook `on_prompt.js` tự gọi `recall` đầu mỗi tin nhắn (`invocationNum === 0`) — tự bắt **đổi chủ đề giữa phiên**, bơm top-3 note liên quan (chống lặp theo `(conversationId, note_id)`), trả `{}` (0 token) khi `MISS`. |
 | **Layered Brain Router (`project > team? > global`)** | 1 server `oeb-mcp` duy nhất (5 tool) tự leo ngược từ `cwd` phát hiện `<repo>/.brain/`, hỗ trợ `teamVaults` trong `~/.oeb/config.json`, trả tổng **top-3** (≤ 600 token) kèm `override_warning` khi Project ghi đè rule `high`/`loop_prone` của Global. |
 | **Local Slim MCP 5 tool (`oeb-mcp.js`)** | Thay thế `@modelcontextprotocol/server-filesystem` (~14 tool) bằng 5 tool (`recall`, `inspect_detail`, `capture_draft`, `reinforce`, `sync_status`) dùng `node:sqlite` FTS5 (0 dependency npm mới, fallback in-memory nếu Node < 22.5). |
 | **Associative Recall & Confidence Gate** | Khớp `cues` song ngữ Việt+Anh + `tags` + FTS5 + đồ thị `[[wikilink]]` 1–2 hop + trọng số kinh nghiệm (`loop_prone`, `severity`, `success_count`). Lọc 3 mức: `HIGH` / `AMBIGUOUS` / `MISS`. |
@@ -104,7 +105,7 @@ git clone https://github.com/dokyanh220/brain-hub.git
 cd brain-hub
 npm install
 npm link
-brain-hub --version   # Kết quả mong đợi: 2.4.0
+brain-hub --version   # Kết quả mong đợi: 2.5.0
 ```
 
 **Cách B — Cài trên Server Linux Debian công ty (không có `sudo`):**
@@ -258,7 +259,7 @@ Thấy JSON liệt kê đủ 5 tool (`recall`, `inspect_detail`, `capture_draft`
 
 | Lệnh | Chức năng |
 | :--- | :--- |
-| `brain-hub --version` | In phiên bản CLI (`2.4.0`). |
+| `brain-hub --version` | In phiên bản CLI (`2.5.0`). |
 | `brain-hub init --vault <path>` | Khởi tạo OEB cơ bản trong vault đã có `.obsidian/`. |
 | `brain-hub init --vault <path> --global` | Thêm global `hooks.json` (`PreToolUse`/`SessionStart`/`PostToolUse`/`Stop`) + always-on `GEMINI.md`. |
 | `brain-hub init --vault <path> --multi-machine` | Ghi vault `.gitignore` 2 máy + thay MCP bằng `oeb-mcp` 5 tool (khi kèm `--global`). |

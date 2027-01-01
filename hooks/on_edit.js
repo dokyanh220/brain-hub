@@ -243,6 +243,8 @@ function main() {
     recovered_bug: hookState.recovered_bug || null,
     project_warnings: Array.isArray(hookState.project_warnings) ? hookState.project_warnings : [],
     recalled_conversations: Array.isArray(hookState.recalled_conversations) ? hookState.recalled_conversations : [],
+    injected_notes:
+      hookState.injected_notes && typeof hookState.injected_notes === 'object' ? hookState.injected_notes : {},
     last_event_ts: ts,
   };
   fs.writeFileSync(hookStatePath, JSON.stringify(updated, null, 2) + '\n', 'utf8');
