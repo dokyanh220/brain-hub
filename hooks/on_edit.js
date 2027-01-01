@@ -236,10 +236,28 @@ function main() {
     }
   }
 
+  const convId = typeof input.conversationId === 'string' ? input.conversationId.trim() : '';
+  const sessionEdited =
+    hookState.session_edited_files && typeof hookState.session_edited_files === 'object'
+      ? { ...hookState.session_edited_files }
+      : {};
+  if (convId) {
+    const convMap =
+      sessionEdited[convId] && typeof sessionEdited[convId] === 'object' ? { ...sessionEdited[convId] } : {};
+    convMap[rel] = Number(convMap[rel] || 0) + 1;
+    sessionEdited[convId] = convMap;
+    const convKeys = Object.keys(sessionEdited);
+    if (convKeys.length > 30) {
+      for (const k of convKeys.slice(0, convKeys.length - 30)) delete sessionEdited[k];
+    }
+  }
+
   const updated = {
+    ...hookState,
     index_stale: staleSet.size > 0,
     stale_files: Array.from(staleSet).sort(),
     recent_edited_files: recent,
+    session_edited_files: sessionEdited,
     recovered_bug: hookState.recovered_bug || null,
     project_warnings: Array.isArray(hookState.project_warnings) ? hookState.project_warnings : [],
     recalled_conversations: Array.isArray(hookState.recalled_conversations) ? hookState.recalled_conversations : [],

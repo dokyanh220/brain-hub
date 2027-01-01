@@ -2,6 +2,13 @@
 
 Lịch sử phát triển và thay đổi của skill/CLI OEB (xem thêm `git log`).
 
+## [2.6.0] - 2027-01-01
+- **Siết Confidence Gate & `AUTO_RECALL` (`mcp/indexer.js`, `hooks/on_prompt.js`):** thêm `COMMON_STOPWORDS`, giới hạn boost FTS5 tối đa `2.5`, yêu cầu cue đơn không nằm trong stopword (hoặc khớp ≥ 2 token), nâng ngưỡng `MISS` lên `match_score < 4.0`, và chỉ tự bơm tối đa **top-2** note khi `HIGH` hoặc `match_score >= 5.0`.
+- **Sửa `SESSION_STOP` & theo dõi file theo phiên (`hooks/on_edit.js`, `hooks/on_stop.js`):** lưu `session_edited_files` theo `conversationId`, ghi `ws=<basename(cwd)>` khi khác thư mục vault, đếm đúng `touched` trong phiên và thêm cảnh báo `SCOPE_WARN(files>5)`.
+- **Cold start & Git sync không chặn (`mcp/indexer.js`):** `maybeGitPull()` chạy nền (`detached: true`, `unref()`) mặc định và cache `last_git_pull_ts` trong `hook-state.json` để giảm cold start của `oeb-mcp/recall`.
+- **Thêm lệnh `brain-hub update [--latest | --tag <tag> | --check]` (`lib/update.js`, `bin/brain-hub.js`):** hỗ trợ cả **git clone** (chặn working tree bẩn / nhánh custom, tự chạy `npm install` khi lockfile/package.json đổi) và **global npm** (lấy ref từ GitHub API & cài qua `npm install -g git+...`), sau đó tự re-spawn `--sync-only` để đồng bộ skill/rules/hooks/templates/config.
+- **Tài liệu & kiểm thử:** cập nhật `skill/SKILL.md`, `skill/references/dev-loop.md`, `README.md`, thêm `scripts/bench-capture.mjs`, `docs/BENCHMARK-V2.6*.md`, báo cáo benchmark v2.5/v2.6, `test/update.test.mjs`, và **Test 9** trong `test/oeb-mcp.test.mjs`.
+
 ## [2.5.0] - 2027-01-01
 - Thêm hook **`PreInvocation` (`hooks/on_prompt.js`)**: tự động chạy `oeb-mcp/recall` khi user đổi chủ đề giữa phiên (`invocationNum === 0`), tự bơm top-3 note liên quan (≤ 400 token), **chống lặp** theo `(conversationId, note_id)` trong `.agent/hook-state.json`, trả `{}` khi `MISS`.
 - Dọn nhiễu **`hooks/on_stop.js`**: chỉ lưu 1 file session theo `conversationId` khi có `current_bug` mở, chỉ ghi `SESSION_STOP` vào `ACTIVITY.md` khi có thay đổi thật (`last_stop_sig`).

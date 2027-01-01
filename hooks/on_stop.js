@@ -296,13 +296,44 @@ function writeSessionSummary(vaultPath, input = {}) {
     }
   }
 
-  const touchedSig = JSON.stringify({ recentFilesObj, bugId, bugStatus, attemptsTotal, projectWarnings });
+  const convRaw = input && typeof input.conversationId === 'string' ? input.conversationId.trim() : '';
+  const sessionEditedAll =
+    hookState && hookState.session_edited_files && typeof hookState.session_edited_files === 'object'
+      ? hookState.session_edited_files
+      : {};
+  const sessionFilesObj =
+    convRaw && sessionEditedAll[convRaw] && typeof sessionEditedAll[convRaw] === 'object'
+      ? sessionEditedAll[convRaw]
+      : {};
+  const sessionFiles = Object.keys(sessionFilesObj);
+
+  const wsRaw =
+    (input && typeof input.cwd === 'string' && input.cwd.trim()) ||
+    (input && Array.isArray(input.workspacePaths) && typeof input.workspacePaths[0] === 'string'
+      ? input.workspacePaths[0].trim()
+      : '');
+  const vaultBase = path.basename(path.resolve(vaultPath));
+  const wsName = wsRaw ? path.basename(path.resolve(wsRaw)) : '';
+  const inDifferentWorkspace = Boolean(wsName && wsName.toLowerCase() !== vaultBase.toLowerCase());
+
+  const touchedSig = JSON.stringify({
+    sessionFilesObj,
+    recentCount: inDifferentWorkspace ? sessionFiles.length : recentFiles.length,
+    bugId,
+    bugStatus,
+    attemptsTotal,
+    projectWarnings: inDifferentWorkspace ? [] : projectWarnings,
+  });
   const prevSig = hookState && hookState.last_stop_sig ? hookState.last_stop_sig : '';
-  const hasMeaningfulChange = touchedSig !== prevSig && (recentFiles.length > 0 || hasOpenBug || projectWarnings.length > 0);
+  const relevantTouchedCount = convRaw ? sessionFiles.length : inDifferentWorkspace ? 0 : recentFiles.length;
+  const hasMeaningfulChange =
+    touchedSig !== prevSig &&
+    (relevantTouchedCount > 0 || hasOpenBug || (!inDifferentWorkspace && projectWarnings.length > 0));
 
   try {
     const hookStatePath = path.join(agentDir, 'hook-state.json');
     const nextHookState = {
+      ...(hookState && typeof hookState === 'object' ? hookState : {}),
       index_stale: Boolean(hookState && hookState.index_stale),
       stale_files: Array.isArray(hookState && hookState.stale_files) ? hookState.stale_files : [],
       recent_edited_files: recentFilesObj,
@@ -332,10 +363,18 @@ function writeSessionSummary(vaultPath, input = {}) {
         ? fs.readFileSync(actPath, 'utf8')
         : '# OEB Activity Log\n\n> Tự động ghi bởi hook (chỉ đọc với agent). Theo dõi AI gọi OEB và thao tác ghi chú.\n';
       if (!text.includes(dateHdr)) text = `${text.trimEnd()}\n\n${dateHdr}\n`;
-      const warnNote = projectWarnings.length ? ` · warn=${projectWarnings.length}` : '';
+      const warnNote = !inDifferentWorkspace && projectWarnings.length ? ` · warn=${projectWarnings.length}` : '';
+      // ponytail: count files from hook-state only (no git subprocess) to keep Stop < 60ms; add git diff if line counts matter.
+      const scopeWarn = relevantTouchedCount > 5 ? ` · SCOPE_WARN(files=${relevantTouchedCount}>5)` : '';
+      if (scopeWarn) {
+        appendHookLog(vaultPath, `- ${now.toISOString()} [SCOPE_WARN] files=${relevantTouchedCount}>5`);
+      }
+      const label = inDifferentWorkspace
+        ? `ws=\`${wsName}\``
+        : `project=\`${rawProject || 'none'}\``;
       fs.writeFileSync(
         actPath,
-        `${text.trimEnd()}\n- \`${timeStr}\` **SESSION_STOP** · project=\`${rawProject || 'none'}\` · touched=${recentFiles.length}${warnNote}\n`,
+        `${text.trimEnd()}\n- \`${timeStr}\` **SESSION_STOP** · ${label} · touched=${relevantTouchedCount}${warnNote}${scopeWarn}\n`,
         'utf8',
       );
     } catch {

@@ -1,7 +1,7 @@
 {
   "name": "@dokyanh/brain-hub",
-  "version": "2.5.0",
-  "description": "OEB (Obsidian Experience Brain) v2.5 — Auto-Recall Harness (PreInvocation per-turn recall + dedupe), Layered Brain Router (project > team? > global), Local Slim MCP 5 tool (node:sqlite FTS5), Hard Gate PreToolUse, clean Stop hook.",
+  "version": "2.6.0",
+  "description": "OEB (Obsidian Experience Brain) v2.6 — Strict Auto-Recall Gate, accurate per-session SESSION_STOP, non-blocking git pull, brain-hub update CLI, Layered Brain Router (project > team? > global), Local Slim MCP 5 tools (node:sqlite FTS5).",
   "type": "module",
   "author": "dokyanh",
   "license": "MIT",

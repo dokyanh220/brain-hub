@@ -398,7 +398,61 @@ try {
   assert.equal(sessAfter, sessBefore, 'Không tạo file session mới khi current_bug đang trống');
   console.log('✅ Test 8 PASS: Auto-Recall topic-shift + dedupe + clean on_stop (0 spam)');
 
-  console.log('\n🎉 ALL 8 OEB v2.5 AUTOMATED TESTS PASSED!');
+  // --- Test 9: v2.6 improvements (stopword MISS gate, SESSION_STOP ws=, git pull cache, bench-capture) ---
+  const hV26 = createOebHandlers(v1);
+  try {
+    const loose = hV26.handleTool('recall', { topic: 'windows test server cpu port config demo' });
+    assert.equal(loose.confidence, 'MISS', 'Truy vấn toàn từ chung/stopword phải trả MISS ở v2.6');
+    const gitPull1 = hV26.index.maybeGitPull(60000);
+    assert.equal(gitPull1.skipped, true, 'Vault tạm không có .git → skip');
+  } finally {
+    hV26.closeAll();
+  }
+
+  // on_stop logs ws=<basename(cwd)> when cwd is outside vault, and counts per-conversation touched files
+  const fakeWs = path.join(os.tmpdir(), `demo-ws-${Date.now()}`);
+  fs.mkdirSync(fakeWs, { recursive: true });
+  cleanupDirs.push(fakeWs);
+  const hsV26 = JSON.parse(fs.readFileSync(hsPath, 'utf8'));
+  hsV26.recent_edited_files = { 'old-file-1.md': 3, 'old-file-2.md': 1 };
+  hsV26.session_edited_files = { 'conv-v26': { 'src/metrics.js': 1 } };
+  fs.writeFileSync(hsPath, JSON.stringify(hsV26, null, 2), 'utf8');
+  const rsWs = spawnSync(process.execPath, [stopScript, '--vault', v1], {
+    input: JSON.stringify({ conversationId: 'conv-v26', cwd: fakeWs }),
+    encoding: 'utf8',
+    env: envWithFakeHome,
+    timeout: 5000,
+  });
+  assert.equal(rsWs.status, 0);
+  const actV26 = fs.readFileSync(path.join(v1, 'ACTIVITY.md'), 'utf8');
+  assert.ok(actV26.includes(`ws=\`${path.basename(fakeWs)}\``), 'SESSION_STOP phải ghi đúng ws= khi khác vault');
+  assert.ok(actV26.includes('touched=1'), 'SESSION_STOP phải đếm touched theo conversationId thay vì cộng dồn');
+
+  // Smoke test scripts/bench-capture.mjs start -> finish
+  const benchScript = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', 'scripts', 'bench-capture.mjs');
+  const bStart = spawnSync(
+    process.execPath,
+    [benchScript, 'start', '--demo', fakeWs, '--vault', v1, '--model', 'Gemini Helium', '--quota-w', '46', '--quota-5h', '85'],
+    { encoding: 'utf8' },
+  );
+  assert.equal(bStart.status, 0);
+  fs.appendFileSync(path.join(v1, 'ACTIVITY.md'), '- `10:00:00` **AUTO_RECALL** (HIGH) +1 note: `wiki/a.md`\n');
+  const outMd = path.join(fakeWs, 'report.md');
+  const bFinish = spawnSync(
+    process.execPath,
+    [benchScript, 'finish', '--demo', fakeWs, '--vault', v1, '--quota-w', '44', '--quota-5h', '83', '--smoke-pass', 'true', '--out', outMd],
+    { encoding: 'utf8' },
+  );
+  assert.equal(bFinish.status, 0);
+  const repJson = JSON.parse(fs.readFileSync(path.join(fakeWs, '.bench', 'report.json'), 'utf8'));
+  assert.equal(repJson.quotaDelta.weeklyPct, -2);
+  assert.equal(repJson.quotaDelta.fiveHourPct, -2);
+  assert.equal(repJson.activityStats.autoRecalls, 1);
+  assert.equal(repJson.smokePass, true);
+  assert.ok(fs.existsSync(outMd));
+  console.log('✅ Test 9 PASS: v2.6 strict MISS gate + SESSION_STOP ws/touched + bench-capture');
+
+  console.log('\n🎉 ALL 9 OEB v2.6 AUTOMATED TESTS PASSED!');
 } finally {
   for (const d of cleanupDirs) {
     try {

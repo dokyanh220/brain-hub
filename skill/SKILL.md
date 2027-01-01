@@ -18,14 +18,14 @@ Bản gốc skill nằm tại `.agent/rules.md` trong vault. **Agent tự độn
 - **Project Gate:** trước khi tạo project mới, kiểm tra `state.json.current_project`, `projects/`, `INDEX.md`; chỉ tạo mới khi chắc chắn chưa tồn tại.
 - **Playbooks tự động (có xác minh):** với task lặp lại đã `verify` pass & không lỗi/loop, được tự ghi thẳng `wiki/playbooks/<slug>.md` + thông báo 1 dòng `[OEB] 📌` (xem `.agent/references/playbooks.md`).
 - **3 Phản xạ Gợi nhớ, Auto-Recall & `[OEB HARD GATE]`:** hook `PreInvocation` (`on_prompt.js`) tự chạy `recall` khi đổi chủ đề giữa phiên (chống lặp theo `(conversationId, note_id)`), còn hook `PreToolUse` (`on_pre_edit.js`) **chặn `write_file`/`edit_file`** nếu phiên chưa qua `recall` (gõ `[no-oeb]` để bỏ qua tạm). Luôn truyền `cwd` khi làm việc trong repo để tự phát hiện **Project Brain** (`<repo>/.brain/`, ưu tiên **`project > team > global`**). Tuân thủ **Confidence Gate** (`HIGH` / `AMBIGUOUS` / `MISS`), gọi `inspect_detail` khi đọc sâu, `reinforce` sau khi `verify`, và khi `capture_draft` trong repo có `.brain/` **bắt buộc** truyền rõ `target: "project" | "global"`.
-- **Hiện diện rõ ràng trong lúc làm việc:** ở mỗi phiên kỹ thuật/dự án/debug, chủ động nêu ngắn gọn trạng thái **`[OEB]`** (1–2 dòng: đã tra cứu gì trong `INDEX.md` / `_bug-index.md`, có mục `pending/` nào chờ duyệt không, và cuối phiên có đề xuất `📝` gì ghi vào Second Brain không) để người dùng luôn thấy Second Brain đang học và cập nhật liên tục.
+- **Hiện diện rõ ràng trong lúc làm việc:** ở mỗi phiên kỹ thuật/dự án/debug, chủ động nêu ngắn gọn trạng thái **`[OEB]`** (1–2 dòng: đã tra cứu gì trong `INDEX.md` / `_bug-index.md`, có mục `pending/` nào chờ duyệt không, và cuối phiên chỉ đề xuất `📝` cho bug khó/bài học đã xác minh — cấm đề xuất tính năng/refactor mới cho code hiện tại).
 
 ## 1. 16 Anti-Hallucination Rules (bất khả xâm phạm)
 
 1. Không bịa API, tên file, đường dẫn, link `[[...]]`.
 2. Không đoán màu/typography/UX — tra catalog `ui-ux-pro-max`.
 3. Không code trước khi có test thất bại — TDD sắt đá (Superpowers).
-4. Không thêm abstraction/helper "để sau dùng" — YAGNI (Ponytail).
+4. Không thêm abstraction/helper "để sau dùng" — YAGNI (Ponytail). Đạt DoD → DỪNG; sửa tối thiểu; chỉ báo bug thật/rủi ro mất dữ liệu/vỡ yêu cầu (xem `dev-loop.md`).
 5. Không áp fix cũ khi chưa kiểm tra Tầng 3 (Context).
 6. Không tuyên bố hoàn thành khi chưa chạy Application Checklist 22 mục.
 7. Không tự suy diễn khi thiếu thông tin — phải HỎI USER.

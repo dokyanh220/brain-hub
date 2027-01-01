@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 
 let DatabaseSync = null;
 try {
@@ -20,6 +20,15 @@ const SKIP_FILES = new Set([
   'wiki/_index.md',
   'projects/_template.md',
   'projects/_index.md',
+]);
+
+// ponytail: lightweight stopword filter to avoid single generic words triggering false-positive recalls
+const COMMON_STOPWORDS = new Set([
+  'windows', 'linux', 'macos', 'node', 'nodejs', 'server', 'client', 'test', 'tests', 'testing',
+  'config', 'memory', 'cpu', 'port', 'file', 'files', 'data', 'code', 'error', 'errors',
+  'bug', 'bugs', 'log', 'logs', 'api', 'json', 'http', 'sql', 'demo', 'project',
+  'system', 'monitor', 'version', 'update', 'fix', 'add', 'check', 'build', 'run',
+  'bài', 'lỗi', 'kiểm', 'tra', 'thiết', 'kế', 'báo', 'cáo', 'mới', 'hiện', 'tại',
 ]);
 
 const SECRET_PATTERNS = [
@@ -248,11 +257,37 @@ export class OebIndex {
     }
   }
 
-  maybeGitPull(minIntervalMs = 5 * 60 * 1000) {
+  maybeGitPull(minIntervalMs = 5 * 60 * 1000, { blocking = false } = {}) {
     if (!fs.existsSync(path.join(this.vaultPath, '.git'))) return { skipped: true, reason: 'not-git' };
     const now = Date.now();
-    if (now - this.lastPullMs < minIntervalMs) return { skipped: true, reason: 'recent' };
+    const hsPath = path.join(this.vaultPath, '.agent', 'hook-state.json');
+    let hs = {};
+    try {
+      if (fs.existsSync(hsPath)) hs = JSON.parse(fs.readFileSync(hsPath, 'utf8').replace(/^\uFEFF/, ''));
+    } catch {
+      hs = {};
+    }
+    const lastTs = Math.max(this.lastPullMs, Number(hs.last_git_pull_ts || 0));
+    if (now - lastTs < minIntervalMs) return { skipped: true, reason: 'recent' };
     this.lastPullMs = now;
+    try {
+      fs.mkdirSync(path.dirname(hsPath), { recursive: true });
+      fs.writeFileSync(hsPath, JSON.stringify({ ...hs, last_git_pull_ts: now }, null, 2) + '\n', 'utf8');
+    } catch {
+      // ignore cache write failure
+    }
+    if (!blocking) {
+      try {
+        const child = spawn('git', ['-C', this.vaultPath, 'pull', '--rebase', '--autostash'], {
+          detached: true,
+          stdio: 'ignore',
+        });
+        child.unref();
+        return { ok: true, background: true };
+      } catch (err) {
+        return { ok: false, error: err.message };
+      }
+    }
     try {
       execFileSync('git', ['-C', this.vaultPath, 'pull', '--rebase', '--autostash'], {
         stdio: 'pipe',
@@ -390,11 +425,11 @@ export class OebIndex {
       .filter((t) => t.length >= 2);
     const tagSet = new Set((Array.isArray(tags) ? tags : []).map((t) => String(t).toLowerCase()));
 
-    // FTS5 candidate boost
+    // FTS5 candidate boost — exclude stopwords & 2-char syllables; cap at 2.5 so body noise alone cannot bypass the Confidence Gate
     const ftsScores = new Map();
-    if (this.db && queryTokens.length > 0) {
-      const ftsQuery = queryTokens
-        .slice(0, 8)
+    const ftsTokens = queryTokens.filter((t) => t.length >= 3 && !COMMON_STOPWORDS.has(t)).slice(0, 8);
+    if (this.db && ftsTokens.length > 0) {
+      const ftsQuery = ftsTokens
         .map((t) => `"${t.replace(/"/g, '')}"`)
         .join(' OR ');
       try {
@@ -403,7 +438,7 @@ export class OebIndex {
           .all(ftsQuery);
         for (const r of rows) {
           // bm25 is negative in SQLite (closer to -inf = better match)
-          ftsScores.set(r.path, Math.min(5, Math.abs(Number(r.rank || 0)) + 1));
+          ftsScores.set(r.path, Math.min(2.5, Math.abs(Number(r.rank || 0)) * 0.4 + 0.5));
         }
       } catch {
         // ignore FTS syntax edge cases
@@ -436,28 +471,33 @@ export class OebIndex {
         }
       }
 
-      // 2. Bilingual cues match (x3.0)
+      // 2. Bilingual cues match (x3.0) — require >=2 token overlap OR a specific non-stopword single cue
       for (const cue of allCues) {
         if (cue && queryLower.includes(cue)) {
           matchScore += 3.5;
         } else {
           const cueWords = cue.split(/\s+/).filter((w) => w.length >= 2);
           const overlap = cueWords.filter((w) => queryTokens.includes(w)).length;
-          if (overlap >= 2 || (cueWords.length === 1 && overlap === 1)) {
+          const isSpecificSingle =
+            cueWords.length === 1 &&
+            overlap === 1 &&
+            !COMMON_STOPWORDS.has(cueWords[0]) &&
+            (cueWords[0].length >= 5 || /[-_.]/.test(cueWords[0]));
+          if (overlap >= 2 || isSpecificSingle) {
             matchScore += 2.5;
           }
         }
       }
 
-      // 3. Tag overlap (x2.0)
+      // 3. Tag overlap (x2.0) — skip generic stopwords for loose token bonus
       for (const t of noteTags) {
         if (tagSet.has(t)) matchScore += 2.0;
-        else if (queryTokens.includes(t)) matchScore += 1.0;
+        else if (!COMMON_STOPWORDS.has(t) && queryTokens.includes(t)) matchScore += 1.0;
       }
 
       // 4. Title & FTS5 score (x1.0)
       for (const tok of queryTokens) {
-        if (titleLower.includes(tok)) matchScore += 0.8;
+        if (!COMMON_STOPWORDS.has(tok) && titleLower.includes(tok)) matchScore += 0.8;
       }
       matchScore += ftsScores.get(n.path) || 0;
 
@@ -490,8 +530,8 @@ export class OebIndex {
     scored.sort((a, b) => b.score - a.score);
     const top = scored.slice(0, 3);
 
-    // Confidence Gate
-    if (top.length === 0 || top[0].match_score < 2.8) {
+    // Confidence Gate (tightened in v2.6 to eliminate loose AMBIGUOUS noise)
+    if (top.length === 0 || top[0].match_score < 4.0) {
       return {
         confidence: 'MISS',
         message: 'Chưa có kinh nghiệm trong brain cho tình huống này. Không suy diễn từ note không liên quan.',

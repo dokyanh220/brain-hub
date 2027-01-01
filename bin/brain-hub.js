@@ -7,6 +7,7 @@ import { PACKAGE_ROOT, copyDirOverwrite, readJsonSafe, readOebConfig } from '../
 import { runInit } from '../lib/init.js';
 import { validateVault } from '../lib/validate.js';
 import { reindexPending } from '../lib/pending.js';
+import { runUpdate } from '../lib/update.js';
 import { startMcpStdioServer } from '../mcp/oeb-mcp.js';
 
 const pkg = readJsonSafe(path.join(PACKAGE_ROOT, 'package.json'), { version: '1.0.0' });
@@ -184,6 +185,39 @@ program
       }
       console.log(`✅ Đã khởi tạo Project Brain tại: ${brainDir}`);
       console.log('   oeb-mcp sẽ tự phát hiện khi agent truyền `cwd` thuộc repo này (ưu tiên project > global).');
+    } catch (err) {
+      console.error(`❌ Lỗi: ${err.message}`);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('update')
+  .description('Cập nhật brain-hub từ GitHub và đồng bộ skill, rules, hooks, templates đã cài')
+  .option('--latest', 'Kéo HEAD mới nhất của nhánh main (mặc định: release tag mới nhất)')
+  .option('--tag <tag>', 'Cập nhật tới đúng release tag chỉ định (vd: v2.5.0)')
+  .option('--check', 'Chỉ kiểm tra có bản mới hay không, không sửa file')
+  .option('--sync-only', '(Nội bộ) Chỉ đồng bộ skill/rules/hooks/config từ bản hiện tại')
+  .action(async (opts) => {
+    try {
+      const res = await runUpdate(opts);
+      if (res.mode === 'sync-only') {
+        for (const s of res.synced) console.log(`   ✅ ${s}`);
+        for (const s of res.skipped) console.log(`   ⏭️  ${s}`);
+        if (res.reloadHint) {
+          console.log('   ℹ️  Hook hoặc MCP đã được đồng bộ — hãy reload Antigravity/IDE để áp dụng.');
+        }
+        return;
+      }
+      if (res.check) {
+        const status = res.upToDate ? 'đang ở bản mới nhất' : 'có bản cập nhật mới';
+        console.log(`🔍 [${res.mode}] Hiện tại: v${res.currentVersion} | Đích: ${res.targetRef} (${status})`);
+        return;
+      }
+      const after = res.newVersion ? `v${res.newVersion}` : res.targetRef;
+      const note = res.upToDate ? ' (đã ở bản mới nhất, đã sync lại)' : '';
+      console.log(`✅ Đã cập nhật brain-hub [${res.mode}]: v${res.currentVersion} → ${after} [${res.targetRef}]${note}`);
+      if (res.depsChanged) console.log('   📦 Đã chạy npm install do package.json/lockfile thay đổi.');
     } catch (err) {
       console.error(`❌ Lỗi: ${err.message}`);
       process.exit(1);

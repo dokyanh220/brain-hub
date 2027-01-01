@@ -267,12 +267,24 @@ Thấy JSON liệt kê đủ 5 tool (`recall`, `inspect_detail`, `capture_draft`
 | `brain-hub init --vault <path> --project-skill <repo>` | Cài thêm skill vào `<repo>/.agents/skills/oeb/`. |
 | `brain-hub init-project [repoPath]` | Khởi tạo `<repo>/.brain/` siêu gọn (không cần `.obsidian/`). |
 | `brain-hub install-skill [--dir <path>]` | Cài/cập nhật skill `oeb` (mặc định `~/.gemini/config/skills/oeb/`). |
+| `brain-hub update [--latest \| --tag <tag> \| --check]` | Tự kéo bản mới từ GitHub (git clone hoặc npm global) và đồng bộ lại skill, rules, hooks, templates & global config đã bật. |
 | `brain-hub mcp [--vault <path>]` | Chạy Local Slim MCP Server (stdio JSON-RPC 2.0). |
 | `brain-hub drafts [vaultPath]` | Liệt kê các file draft đang chờ duyệt trong `raw/drafts/`. |
 | `brain-hub validate [vaultPath] [--allow-no-obsidian]` | Kiểm tra cấu trúc, `INDEX.md` ≤ 300 dòng, JSON/JSONL/canvas, `current_project`, link `[[...]]` chết. |
 | `brain-hub pending reindex [vaultPath]` | Tái tạo `.agent/pending/_index.md` từ 7 file `*.jsonl` (tương thích v2.2 / Cursor / Codex). |
 
-### 7.2. Thao tác thường ngày của bạn
+### 7.2. Tự động cập nhật (`brain-hub update`)
+```bash
+brain-hub update --check        # Chỉ kiểm tra phiên bản hiện tại vs mới nhất
+brain-hub update                # Cập nhật tới release tag semver mới nhất (vd: v2.5.0)
+brain-hub update --latest       # Kéo HEAD mới nhất của nhánh main
+brain-hub update --tag v2.5.0   # Chuyển tới đúng release tag chỉ định
+```
+- **Tự nhận diện chế độ:** nếu là repo `git clone` thì dùng `git` (chặn nếu working tree bẩn hoặc đang ở nhánh custom); chỉ tự chạy `npm install` khi `package.json`/`package-lock.json` đổi. Nếu cài qua `npm i -g` thì cài lại từ GitHub qua `npm install -g git+https://github.com/dokyanh220/brain-hub.git#<ref>`.
+- **Đồng bộ an toàn:** tự re-spawn `brain-hub` mới sau khi cập nhật để đồng bộ `~/.gemini/config/skills/oeb/`, vault (`.agent/rules.md`, `references/`, `hooks/`, `templates/`, `.agents/hooks.json`), và các config đã bật sẵn (`GEMINI.md`, global `hooks.json`, `mcp_config.json`, `.claude/settings.json`). Không đụng tới dữ liệu user (`raw/`, `wiki/`, `state.json`, `.obsidian/`). Nếu chưa có vault thì bỏ qua phần vault nhẹ nhàng.
+- **Lưu ý:** sau khi hooks hoặc `oeb-mcp` được cập nhật, hãy reload Antigravity/IDE để áp dụng.
+
+### 7.3. Thao tác thường ngày của bạn
 - **Code / debug bình thường:** cứ chat bình thường, **không cần gõ `/oeb`**. Rule `GEMINI.md` + Hard Gate sẽ tự buộc agent chạy qua `oeb-mcp/recall`.
 - **Tạm bỏ qua Hard Gate cho 1 tin nhắn lặt vặt:** thêm `[no-oeb]` hoặc `bỏ qua oeb` vào prompt.
 - **Duyệt kinh nghiệm mới:** chạy `brain-hub drafts`, mở `raw/drafts/` trong Obsidian; note nào ổn thì chuyển/chưng cất vào `wiki/` (giữ `cues:` Việt+Anh) rồi chuyển draft sang `raw/_archived/`.

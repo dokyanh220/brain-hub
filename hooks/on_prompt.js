@@ -137,7 +137,11 @@ async function main() {
 
   const injectedMap = hs.injected_notes && typeof hs.injected_notes === 'object' ? { ...hs.injected_notes } : {};
   const already = new Set(Array.isArray(injectedMap[convId]) ? injectedMap[convId] : []);
-  const fresh = res.results.filter((r) => !already.has(r.note_id));
+  // v2.6 strict auto-recall gate: only inject HIGH confidence or strong match_score >= 5.0, max top-2
+  const eligible = res.results.filter(
+    (r) => res.confidence === 'HIGH' || Number(r.match_score ?? r.raw_score ?? 0) >= 5.0,
+  );
+  const fresh = eligible.filter((r) => !already.has(r.note_id)).slice(0, 2);
 
   if (fresh.length === 0) {
     process.stdout.write(JSON.stringify({}));

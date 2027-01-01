@@ -61,3 +61,18 @@ Trước khi viết dòng code production đầu tiên của một tính năng/t
   1. Red: test `encodeBase62(125) === "21"` thất bại (`encodeBase62` chưa tồn tại).
   2. Green: viết hàm 8 dòng `encodeBase62`.
   3. Refactor: thêm kiểm tra input âm và test biên `0`.
+
+## 6. Stop Contract & Review Cap
+
+- **DoD trước khi làm:** chốt 1 tiêu chí hoàn thành rõ (với worker headless `agy -p`, dùng chính `CHECK`/`DoD` của prompt). Đạt DoD → báo xong và **DỪNG**.
+- **Sửa tối thiểu:** chỉ sửa đúng phần liên quan tới yêu cầu/lỗi; không tự refactor, đổi tên biến hay dọn code đang chạy ổn.
+- **Tách pha Làm vs Gợi ý (ma trận Review):**
+
+| Bắt buộc báo | Im lặng (chỉ nêu khi user hỏi riêng) |
+| :--- | :--- |
+| Bug thật / lỗi hồi quy | Đề xuất tách module, abstraction, cache, DB mới |
+| Rủi ro mất dữ liệu / bảo mật | Tối ưu micro-performance chưa đo đạc |
+| Vi phạm yêu cầu/DoD hiện tại | Thêm telemetry, fallback "phòng hờ", test phụ |
+
+- **Chặn vòng lặp review:** nếu không có mục nào ở cột *Bắt buộc báo* → trả đúng 1 dòng: *"Đủ rồi, dừng ở đây."*
+- **Ranh giới `[OEB]` cuối phiên:** `📝` / `capture_draft` chỉ dùng cho bug khó hoặc bài học đã xác minh; cấm mượn `[OEB]` để đề xuất tính năng/refactor mới.
